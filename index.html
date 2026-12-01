@@ -26,6 +26,7 @@
   .row { display:flex; gap:10px; flex-wrap:wrap; }
   .ac { flex:1; min-width:90px; font-size:22px; font-weight:700; padding:16px; background:#e8eef3; color:var(--ink); }
   .ac.on { background:var(--brand); color:#fff; }
+  .ac.mode.off { background:#7a2e0e; color:#fff; }
   #banner { border-radius:14px; padding:16px; margin-bottom:14px; border:2px solid var(--line); background:var(--card); }
   #banner.ok { background:var(--okbg); border-color:var(--ok); }
   #banner.expiring_30 { background:var(--warnbg); border-color:var(--warn); }
@@ -96,7 +97,11 @@
   <!-- Scan -->
   <section id="screenScan" class="hidden">
     <div class="card">
-      <label>Which aircraft are these items going to?</label>
+      <div class="row" id="modeRow" style="margin-bottom:12px">
+        <button class="ac mode on" data-m="on">PUT ON</button>
+        <button class="ac mode" data-m="off">TAKE OFF</button>
+      </div>
+      <label id="acLabel">Which aircraft are these items going to?</label>
       <div class="row" id="acRow"></div>
       <div style="height:12px"></div>
       <label for="mission">Mission number (optional)</label>
@@ -113,7 +118,7 @@
 
     <div class="card">
       <div class="row" style="justify-content:space-between;align-items:center">
-        <b>This checkout</b><span id="basketCount" class="pill">0 items</span>
+        <b id="basketTitle">This checkout</b><span id="basketCount" class="pill">0 items</span>
       </div>
       <ul id="basket"></ul>
     </div>
@@ -214,6 +219,7 @@ let aircraft = LS.get('aircraft', ['RR', 'FK', 'LK']);
 let index = new Map();
 let user = null;              // { call, name, verified }
 let selAircraft = null;
+let mode = 'on';   // 'on' = put on aircraft, 'off' = take off aircraft
 let basket = new Map();       // item name -> count
 let lastItem = null;
 let idleTimer = null;
@@ -346,7 +352,7 @@ async function doSignIn(codeRaw) {
 }
 
 function signOut() {
-  user = null; selAircraft = null; $('mission').value = ''; renderAircraft();
+  user = null; selAircraft = null; mode = 'on'; $('mission').value = ''; renderAircraft(); renderMode();
   clearTimeout(idleTimer); show('SignIn');
 }
 
@@ -382,7 +388,9 @@ async function onScan(rawIn) {
   let expiry = p.expiry || item.earliest_expiration || null;
   if (expiry && MONTH_END) { const d = new Date(+expiry.slice(0, 4), +expiry.slice(5, 7), 0); expiry = ymd(d); }   // last day of that month
   const st = statusFor(expiry);
+  const action = mode === 'on' ? 'checkout' : (st === 'expired' || st === 'expiring_30' ? 'expired_swap' : 'used');
   enqueue({
+    action,
     scanned_at: new Date().toISOString(),
     call_number: user.call,
     aircraft: selAircraft,
@@ -394,23 +402,30 @@ async function onScan(rawIn) {
     mission_number: $('mission').value.trim() || null
   });
   basket.set(item.name, (basket.get(item.name) || 0) + 1);
-  lastItem = item; lastRaw = raw; renderBasket(); showBanner(item, st, expiry, p.lot, !p.expiry && !item.earliest_expiration);
+  lastItem = item; lastRaw = raw; renderBasket(); showBanner(item, st, expiry, p.lot, !p.expiry && !item.earliest_expiration, action);
   beep(st === 'expired' ? 'bad' : st === 'expiring_30' ? 'warn' : 'ok');
 }
 
-function showBanner(item, st, expiry, lot, askExpiry) {
+function showBanner(item, st, expiry, lot, askExpiry, action) {
   const b = $('banner');
-  const flag = { ok:'OK', expiring_30:'EXPIRES WITHIN 30 DAYS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
+  const flag = action === 'used' ? 'LOGGED: USED ON PATIENT' : action === 'expired_swap' ? 'LOGGED: EXPIRED SWAP' : { ok:'OK', expiring_30:'EXPIRES WITHIN 30 DAYS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
+  const dir = mode === 'off' ? 'COMING OFF' : 'GOING TO';
   b.className = st;
   b.innerHTML =
     '<div class="flag">' + flag + '</div>' +
     '<div class="name">' + esc(item.name) + '</div>' +
-    (selAircraft ? '<div class="goesto"><span>GOING TO</span> ' + esc(selAircraft) + '</div>' : '') +
+    (selAircraft ? '<div class="goesto"><span>' + dir + '</span> ' + esc(selAircraft) + '</div>' : '') +
     (expiry ? '<div class="exp">Expires ' + esc(expiry) + '</div>' : '') +
     '<div class="meta">' + esc(item.sub_container || '') + (lot ? ' &middot; lot ' + esc(lot) : '') + '</div>' +
     (lastRaw ? '<div class="meta" style="margin-top:6px;font-size:12px;word-break:break-all">scan: ' + esc(lastRaw) + '</div>' : '') +
     (askExpiry ? '<div style="margin-top:12px"><label>Enter the expiration date once and it will be remembered for this item:</label>' +
       '<div class="row"><input type="date" id="expInput" style="flex:1"><button id="expSave">Save date</button></div></div>' : '');
+}
+
+function renderMode() {
+  document.querySelectorAll('#modeRow .mode').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.classList.toggle('off', b.dataset.m === 'off' && mode === 'off'); });
+  $('acLabel').textContent = mode === 'on' ? 'Which aircraft are these items going to?' : 'Which aircraft are these items coming off?';
+  $('basketTitle').textContent = mode === 'on' ? 'Put on this aircraft' : 'Taken off this aircraft';
 }
 
 function renderBasket() {
@@ -467,6 +482,7 @@ function init() {
   burstSubmit($('scanInput'), onScan);
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
+  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; basket = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
   $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { selAircraft = t; renderAircraft(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) learn(b.dataset.n); };
