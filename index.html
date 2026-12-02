@@ -29,6 +29,7 @@
   .ac.on { background:var(--brand); color:#fff; }
   .ac.pic { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(trauma-star.jpg) center/cover; color:#fff; min-height:110px; font-size:40px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
   .ac.pic.on { background:linear-gradient(rgba(11,61,107,.12),rgba(11,61,107,.12)), url(trauma-star.jpg) center/cover; border-color:#ffd54a; }
+  .ac.base { font-size:24px; letter-spacing:.04em; }
   .ac.mode.off { background:#7a2e0e; color:#fff; }
   #banner { border-radius:14px; padding:16px; margin-bottom:14px; border:2px solid var(--line); background:var(--card); }
   #banner.ok { background:var(--okbg); border-color:var(--ok); }
@@ -302,8 +303,10 @@ async function loadData() {
 let loadErr = '';
 
 function renderAircraft() {
-  const locs = mode === 'inv' ? aircraft.concat(['CLOSET']) : aircraft;
-  $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' ? ' pic' : '') + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('');
+  const BASES = ['NORTH', 'SOUTH'];
+  const tails = aircraft.filter(t => BASES.indexOf(t) < 0), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
+  const locs = tails.concat(bases, mode === 'inv' ? ['CLOSET'] : []);
+  $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base') + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('');
 }
 
 /* ---------- Upload queue (offline support) ---------- */
@@ -508,7 +511,7 @@ function invFinish() {
 
 function renderMode() {
   document.querySelectorAll('#modeRow .mode').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.classList.toggle('off', b.dataset.m === 'off' && mode === 'off'); b.classList.toggle('inv', b.dataset.m === 'inv' && mode === 'inv'); });
-  $('acLabel').textContent = mode === 'on' ? 'Which aircraft are these items going to?' : mode === 'off' ? 'Which aircraft are these items coming off?' : 'Where are you counting?';
+  $('acLabel').textContent = mode === 'on' ? 'Which aircraft or base are these items going to?' : mode === 'off' ? 'Which aircraft or base are these items coming off?' : 'Where are you counting?';
   $('invCard').classList.toggle('hidden', mode !== 'inv'); $('basketCard').classList.toggle('hidden', mode === 'inv');
   if (mode !== 'inv' && selAircraft === 'CLOSET') selAircraft = null;
   renderAircraft(); renderInv();
