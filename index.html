@@ -11,21 +11,24 @@
   }
   * { box-sizing:border-box; }
   body { margin:0; font:17px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
-  header { background:var(--brand); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; }
+  header { background:var(--brand); color:#fff; padding:10px 16px; display:flex; align-items:center; gap:12px; }
+  .logo { height:54px; width:auto; border-radius:8px; border:1px solid rgba(255,255,255,.35); }
   header h1 { font-size:19px; margin:0; flex:1; }
   header .who { font-size:15px; opacity:.95; }
-  button { font:inherit; border:0; border-radius:10px; padding:12px 18px; background:var(--brand); color:#fff; cursor:pointer; }
-  button.ghost { background:transparent; border:1px solid rgba(255,255,255,.6); padding:8px 12px; }
+  button { font:inherit; font-size:20px; font-weight:600; border:0; border-radius:12px; padding:18px 24px; min-height:58px; background:var(--brand); color:#fff; cursor:pointer; }
+  button.ghost { background:transparent; border:1px solid rgba(255,255,255,.6); padding:10px 16px; min-height:0; font-size:16px; }
   button.light { background:#e8eef3; color:var(--ink); }
   main { max-width:760px; margin:0 auto; padding:16px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
   label { display:block; font-size:14px; color:var(--muted); margin-bottom:6px; }
   input[type=text], input[type=date], input[type=password] { width:100%; font:inherit; padding:14px; border:2px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
   input:focus { outline:none; border-color:var(--brand); }
-  .big { font-size:22px; }
+  .big { font-size:28px; }
   .row { display:flex; gap:10px; flex-wrap:wrap; }
-  .ac { flex:1; min-width:90px; font-size:22px; font-weight:700; padding:16px; background:#e8eef3; color:var(--ink); }
+  .ac { flex:1; min-width:110px; font-size:28px; font-weight:800; padding:24px 16px; min-height:84px; background:#e8eef3; color:var(--ink); }
   .ac.on { background:var(--brand); color:#fff; }
+  .ac.pic { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(trauma-star.jpg) center/cover; color:#fff; min-height:110px; font-size:40px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
+  .ac.pic.on { background:linear-gradient(rgba(11,61,107,.12),rgba(11,61,107,.12)), url(trauma-star.jpg) center/cover; border-color:#ffd54a; }
   .ac.mode.off { background:#7a2e0e; color:#fff; }
   #banner { border-radius:14px; padding:16px; margin-bottom:14px; border:2px solid var(--line); background:var(--card); }
   #banner.ok { background:var(--okbg); border-color:var(--ok); }
@@ -39,6 +42,13 @@
   #banner .goesto { font-size:85px; line-height:1.05; font-weight:800; margin:8px 0; }
   #banner .goesto span { display:block; font-size:17px; font-weight:700; letter-spacing:.06em; color:var(--muted); }
   #banner .exp { font-size:26px; font-weight:800; margin-bottom:4px; }
+  .ac.mode.inv { background:#1b5e3b; color:#fff; }
+  #invList { list-style:none; margin:0; padding:0; }
+  #invList li { display:flex; gap:8px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  #invList .nm { flex:1; min-width:0; } #invList .nm small { display:block; color:var(--muted); }
+  #invList .qty { width:76px; text-align:center; font-size:22px; font-weight:700; padding:8px; border:2px solid var(--line); border-radius:10px; }
+  #invList .stp { padding:10px 16px; font-size:22px; font-weight:700; }
+  #invList .low { color:var(--bad); font-weight:700; font-size:13px; }
   #basket { list-style:none; margin:0; padding:0; }
   #basket li { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
   #basket li:last-child { border-bottom:0; }
@@ -59,6 +69,7 @@
 <body>
 
 <header>
+  <img class="logo" src="trauma-star.jpg" alt="Trauma Star">
   <h1>Trauma Star Supply Scanner</h1>
   <span class="who" id="who"></span>
   <button class="ghost hidden" id="signOutBtn">Sign out</button>
@@ -100,6 +111,7 @@
       <div class="row" id="modeRow" style="margin-bottom:12px">
         <button class="ac mode on" data-m="on">PUT ON</button>
         <button class="ac mode" data-m="off">TAKE OFF</button>
+        <button class="ac mode" data-m="inv">INVENTORY</button>
       </div>
       <label id="acLabel">Which aircraft are these items going to?</label>
       <div class="row" id="acRow"></div>
@@ -116,7 +128,20 @@
 
     <div id="banner" class="hidden"></div>
 
-    <div class="card">
+    <div class="card hidden" id="invCard">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <b>Counted here</b><span id="invCount" class="pill">0 items</span>
+      </div>
+      <ul id="invList"></ul>
+      <div class="row" style="margin-top:12px">
+        <button class="light" id="invHand">Count by hand</button>
+        <button id="invFinish" style="flex:1">Finish &amp; save count</button>
+        <button class="light" id="invClear">Start over</button>
+      </div>
+      <div id="invDone" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card" id="basketCard">
       <div class="row" style="justify-content:space-between;align-items:center">
         <b id="basketTitle">This checkout</b><span id="basketCount" class="pill">0 items</span>
       </div>
@@ -130,8 +155,8 @@
 <!-- Unknown barcode -->
 <div id="modal" class="hidden">
   <div class="sheet">
-    <b>New barcode. Which item is this?</b>
-    <div style="font-size:14px;color:var(--muted)">Scan seen: <code id="learnRaw"></code></div>
+    <b id="modalTitle">New barcode. Which item is this?</b>
+    <div id="learnRawRow" style="font-size:14px;color:var(--muted)">Scan seen: <code id="learnRaw"></code></div>
     <input type="text" id="learnSearch" placeholder="Type to search the item list" autocomplete="off">
     <div id="learnList"></div>
     <button class="light" id="learnCancel">Cancel</button>
@@ -214,6 +239,9 @@ const normKey = code => { const p = parseGS1(code); return String(p.gtin || code
 
 /* ---------- State ---------- */
 let sb = null;
+let sheetIdx = new Map();
+let inv = new Map();       // inventory mode: item name -> { qty, exp, expired, soon }
+let invPick = false;
 let items = LS.get('items', []);
 let aircraft = LS.get('aircraft', ['RR', 'FK', 'LK']);
 let index = new Map();
@@ -254,14 +282,15 @@ function status() {
 /* ---------- Data ---------- */
 function buildIndex() {
   index = new Map();
-  items.forEach(it => { if (it.barcode) index.set(normKey(it.barcode), it); });
+  sheetIdx = new Map();
+  items.forEach(it => { if (it.barcode) index.set(normKey(it.barcode), it); if (it.sheet_code) sheetIdx.set(String(it.sheet_code).toUpperCase(), it); });
 }
 
 async function loadData() {
   if (!sb) return;
   loadErr = '';
   try {
-    const a = await sb.from('items').select('name,sub_container,par_level,barcode,earliest_expiration').limit(2000);
+    const a = await sb.from('items').select('name,sub_container,par_level,barcode,earliest_expiration,sheet_code').limit(2000);
     if (a.error) loadErr = 'items: ' + (a.error.message || a.error.code || 'error');
     else if (a.data) { items = a.data; LS.set('items', items); if (!a.data.length) loadErr = 'items: the database returned 0 rows (access policy?)'; }
     const b = await sb.from('aircraft').select('tail').order('tail');
@@ -273,7 +302,8 @@ async function loadData() {
 let loadErr = '';
 
 function renderAircraft() {
-  $('acRow').innerHTML = aircraft.map(t => '<button class="ac' + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('');
+  const locs = mode === 'inv' ? aircraft.concat(['CLOSET']) : aircraft;
+  $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' ? ' pic' : '') + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('');
 }
 
 /* ---------- Upload queue (offline support) ---------- */
@@ -381,6 +411,16 @@ async function onScan(rawIn) {
   }
   if (!selAircraft) { $('scanErr').textContent = 'Pick the aircraft first.'; beep('bad'); return; }
 
+  const sheetItem = sheetIdx.get(raw.toUpperCase());
+  if (sheetItem) {                                   // item-sheet code: no wrapper needed, take-off only
+    if (mode === 'inv') { invAdd(sheetItem, null, null, 'unknown', raw); return; }
+    if (mode !== 'off') { $('scanErr').textContent = 'Item-sheet codes are for TAKE OFF only.'; beep('bad'); return; }
+    enqueue({ action:'used', scanned_at:new Date().toISOString(), call_number:user.call, aircraft:selAircraft, item_name:sheetItem.name,
+              raw_scan:raw, lot:null, expiration_date:null, expiry_status:'unknown', mission_number:$('mission').value.trim() || null });
+    basket.set(sheetItem.name, (basket.get(sheetItem.name) || 0) + 1);
+    lastItem = sheetItem; lastRaw = raw; renderBasket(); showBanner(sheetItem, 'ok', null, null, false, 'used');
+    beep('ok'); return;
+  }
   const p = parseGS1(raw);
   const item = index.get(String(p.gtin || raw).replace(/^0+/, ''));
   if (!item) { openLearn(raw); return; }
@@ -388,6 +428,7 @@ async function onScan(rawIn) {
   let expiry = p.expiry || item.earliest_expiration || null;
   if (expiry && MONTH_END) { const d = new Date(+expiry.slice(0, 4), +expiry.slice(5, 7), 0); expiry = ymd(d); }   // last day of that month
   const st = statusFor(expiry);
+  if (mode === 'inv') { invAdd(item, expiry, p.lot, st, raw); return; }
   const action = mode === 'on' ? 'checkout' : (st === 'expired' || st === 'expiring_30' ? 'expired_swap' : 'used');
   enqueue({
     action,
@@ -409,7 +450,7 @@ async function onScan(rawIn) {
 function showBanner(item, st, expiry, lot, askExpiry, action) {
   const b = $('banner');
   const flag = action === 'used' ? 'LOGGED: USED ON PATIENT' : action === 'expired_swap' ? 'LOGGED: EXPIRED SWAP' : { ok:'OK', expiring_30:'EXPIRES WITHIN 30 DAYS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
-  const dir = mode === 'off' ? 'COMING OFF' : 'GOING TO';
+  const dir = mode === 'off' ? 'COMING OFF' : mode === 'inv' ? 'COUNTING' : 'GOING TO';
   b.className = st;
   b.innerHTML =
     '<div class="flag">' + flag + '</div>' +
@@ -422,9 +463,55 @@ function showBanner(item, st, expiry, lot, askExpiry, action) {
       '<div class="row"><input type="date" id="expInput" style="flex:1"><button id="expSave">Save date</button></div></div>' : '');
 }
 
+/* ---------- Inventory ---------- */
+function invAdd(item, expiry, lot, st, raw) {
+  const r = inv.get(item.name) || { qty: 0, exp: null, expired: 0, soon: 0 };
+  r.qty++; if (expiry && (!r.exp || expiry < r.exp)) r.exp = expiry;
+  if (st === 'expired') r.expired++; else if (st === 'expiring_30') r.soon++;
+  inv.delete(item.name); inv.set(item.name, r);
+  lastItem = item; lastRaw = raw || ''; renderInv(); showBanner(item, st, expiry, lot, false, null);
+  $('invDone').textContent = '';
+  beep(st === 'expired' ? 'bad' : st === 'expiring_30' ? 'warn' : 'ok');
+}
+function renderInv() {
+  const rows = [...inv.entries()].reverse();
+  const total = rows.reduce((s, r) => s + r[1].qty, 0);
+  $('invCount').textContent = rows.length + (rows.length === 1 ? ' item, ' : ' items, ') + total + ' counted';
+  $('invList').innerHTML = rows.map(([n, r]) => {
+    const it = items.find(i => i.name === n) || {};
+    const low = it.par_level != null && it.par_level !== '' && r.qty < +it.par_level;
+    return '<li data-n="' + esc(n) + '"><div class="nm">' + esc(n) + '<small>' + (it.par_level != null && it.par_level !== '' ? 'par ' + esc(it.par_level) : '') +
+      (r.exp ? ' &middot; earliest exp ' + esc(r.exp) : '') + (r.expired ? ' &middot; <span class="low">' + r.expired + ' expired</span>' : '') +
+      (r.soon ? ' &middot; ' + r.soon + ' within 30 days' : '') + (low ? ' &middot; <span class="low">below par</span>' : '') + '</small></div>' +
+      '<button class="light stp" data-a="-">&minus;</button><input class="qty" type="number" inputmode="numeric" min="0" value="' + r.qty + '"><button class="light stp" data-a="+">+</button></li>';
+  }).join('') || '<li style="color:var(--muted)">Scan items, or tap Count by hand</li>';
+}
+function openInvPick() {
+  invPick = true; $('modalTitle').textContent = 'Count by hand. Which item?'; $('learnRawRow').classList.add('hidden');
+  $('learnSearch').value = ''; renderLearn(''); $('modal').classList.remove('hidden'); setTimeout(() => $('learnSearch').focus(), 50);
+}
+function invHand(name) {
+  if (!inv.has(name)) inv.set(name, { qty: 0, exp: null, expired: 0, soon: 0 });
+  closeLearn(); renderInv();
+  const li = [...document.querySelectorAll('#invList li')].find(l => l.dataset.n === name);
+  if (li) { const i = li.querySelector('input'); i.focus(); i.select(); }
+}
+function invFinish() {
+  if (!inv.size) { $('invDone').textContent = 'Nothing counted yet.'; return; }
+  if (!selAircraft) { $('invDone').textContent = 'Pick where you are counting first.'; return; }
+  const rows = [...inv.entries()].map(([n, r]) => ({ item_name: n, qty: r.qty, earliest_expiration: r.exp, expired_count: r.expired, soon_count: r.soon }));
+  enqueueOp('save_inventory', { p_location: selAircraft, p_call: user.call, p_rows: rows });
+  const low = rows.filter(r => { const it = items.find(i => i.name === r.item_name) || {}; return it.par_level != null && it.par_level !== '' && r.qty < +it.par_level; });
+  $('invDone').innerHTML = '<b>Saved: ' + selAircraft + ', ' + rows.length + ' items.</b>' + (low.length ? '<br>Below par: ' + low.map(r => esc(r.item_name)).join(', ') : '<br>Nothing below par.');
+  inv = new Map(); renderInv(); $('banner').className = 'hidden'; beep('ok');
+}
+
 function renderMode() {
-  document.querySelectorAll('#modeRow .mode').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.classList.toggle('off', b.dataset.m === 'off' && mode === 'off'); });
-  $('acLabel').textContent = mode === 'on' ? 'Which aircraft are these items going to?' : 'Which aircraft are these items coming off?';
+  document.querySelectorAll('#modeRow .mode').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.classList.toggle('off', b.dataset.m === 'off' && mode === 'off'); b.classList.toggle('inv', b.dataset.m === 'inv' && mode === 'inv'); });
+  $('acLabel').textContent = mode === 'on' ? 'Which aircraft are these items going to?' : mode === 'off' ? 'Which aircraft are these items coming off?' : 'Where are you counting?';
+  $('invCard').classList.toggle('hidden', mode !== 'inv'); $('basketCard').classList.toggle('hidden', mode === 'inv');
+  if (mode !== 'inv' && selAircraft === 'CLOSET') selAircraft = null;
+  renderAircraft(); renderInv();
   $('basketTitle').textContent = mode === 'on' ? 'Put on this aircraft' : 'Taken off this aircraft';
 }
 
@@ -449,7 +536,7 @@ function renderLearn(q) {
   $('learnList').innerHTML = list.map(i => '<button data-n="' + esc(i.name) + '">' + esc(i.name) + '<small>' + esc(i.sub_container || '') + '</small></button>').join('') ||
     '<div style="padding:12px;color:var(--muted)">No match</div>';
 }
-function closeLearn() { $('modal').classList.add('hidden'); pendingRaw = null; $('scanInput').focus(); }
+function closeLearn() { $('modal').classList.add('hidden'); pendingRaw = null; invPick = false; $('modalTitle').textContent = 'New barcode. Which item is this?'; $('learnRawRow').classList.remove('hidden'); $('scanInput').focus(); }
 
 async function learn(name) {
   const raw = pendingRaw; if (!raw) return;
@@ -482,11 +569,19 @@ function init() {
   burstSubmit($('scanInput'), onScan);
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
-  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; basket = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
+  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; basket = new Map(); if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
   $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { selAircraft = t; renderAircraft(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
-  $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) learn(b.dataset.n); };
+  $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
   $('learnCancel').onclick = closeLearn;
+  $('invHand').onclick = () => { resetIdle(); openInvPick(); };
+  $('invFinish').onclick = () => { resetIdle(); invFinish(); };
+  $('invClear').onclick = () => { inv = new Map(); renderInv(); $('invDone').textContent = ''; };
+  $('invList').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const n = b.closest('li').dataset.n, r = inv.get(n); if (!r) return;
+    r.qty = Math.max(0, r.qty + (b.dataset.a === '+' ? 1 : -1)); resetIdle(); renderInv();
+  };
+  $('invList').onchange = e => { const n = e.target.closest('li').dataset.n, r = inv.get(n); if (!r) return; r.qty = Math.max(0, parseInt(e.target.value, 10) || 0); resetIdle(); renderInv(); };
   $('banner').onclick = async e => {
     if (e.target.id !== 'expSave' || !lastItem) return;
     const d = $('expInput').value; if (!d) return;

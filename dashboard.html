@@ -13,14 +13,16 @@
   body { margin:0; font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
   header { background:var(--brand); color:#fff; padding:12px 16px; display:flex; gap:12px; align-items:center; }
   @media (prefers-color-scheme: dark) { header { color:#0b1218; } }
+  .logo { height:54px; width:auto; border-radius:8px; border:1px solid rgba(255,255,255,.35); }
   header h1 { margin:0; font-size:19px; flex:1; }
   main { max-width:1100px; margin:0 auto; padding:16px; }
   button, select, input { font:inherit; }
-  button { border:0; border-radius:8px; padding:10px 16px; background:var(--brand); color:#fff; cursor:pointer; }
+  button { font-size:18px; font-weight:600; border:0; border-radius:10px; padding:14px 22px; min-height:52px; background:var(--brand); color:#fff; cursor:pointer; }
   @media (prefers-color-scheme: dark) { button { color:#0b1218; } }
-  button.ghost { background:transparent; border:1px solid currentColor; color:inherit; padding:6px 12px; }
+  button.ghost { background:transparent; border:1px solid currentColor; color:inherit; padding:8px 14px; min-height:0; font-size:15px; }
   input[type=text], input[type=password], input[type=email], select { width:100%; padding:11px; border:2px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .acimg { height:34px; width:auto; border-radius:6px; vertical-align:middle; margin-right:8px; }
   .card h2 { margin:0 0 10px; font-size:17px; }
   .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
   .tiles { display:grid; gap:10px; grid-template-columns:repeat(4,1fr); margin-bottom:10px; }
@@ -50,7 +52,7 @@
 </style>
 </head>
 <body>
-<header><h1>Trauma Star Supply Dashboard</h1><span id="who"></span><button class="ghost hidden" id="out">Sign out</button></header>
+<header><img class="logo" src="trauma-star.jpg" alt="Trauma Star"><h1>Trauma Star Supply Dashboard</h1><span id="who"></span><button class="ghost hidden" id="out">Sign out</button></header>
 <main>
 
 <section id="vCfg" class="card hidden">
@@ -88,12 +90,14 @@
 
   <div class="card"><h2>Daily activity</h2><div id="daily"></div></div>
 
+  <div class="card"><h2>Below par (last closet count)</h2><div id="belowPar"></div></div>
+
   <div class="card"><h2>Expiring soon on the shelf (closet records)</h2>
     <div class="scroll"><table id="expTbl"></table></div></div>
 
   <div class="card"><h2>Recent activity</h2>
     <div class="scroll"><table id="recent"></table></div></div>
-  <p class="muted" style="font-size:13px">"On board" = put on minus used minus swapped off, for the time range chosen. If crews skip a take-off scan it will read high; the monthly inventory corrects it.</p>
+  <p class="muted" style="font-size:13px">"On board" starts from the latest inventory count for that aircraft, then adds put-ons and subtracts used and swapped items since. With no count yet it is put on minus used minus swapped for the time range chosen. A skipped take-off scan reads high until the next count.</p>
 </section>
 </main>
 
@@ -105,7 +109,7 @@ const LS = { get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse
 const cleanUrl = u => { try { return new URL(String(u).trim()).origin; } catch (e) { return String(u).trim().replace(/\/+$/, ''); } };
 const LABEL = { checkout:'Put on', used:'Used', expired_swap:'Expired swap' };
 
-let sb = null, LOG = [], ITEMS = [], STAFF = {};
+let sb = null, LOG = [], ITEMS = [], STAFF = {}, COUNTS = [];
 
 function view(v) { ['Cfg','Login','Dash'].forEach(n => $('v' + n).classList.toggle('hidden', n !== v)); $('out').classList.toggle('hidden', v !== 'Dash'); }
 
@@ -156,6 +160,7 @@ async function load() {
       fetchAll('staff', 'call_number,name'),
       fetchAll('aircraft', 'tail')
     ]);
+    try { COUNTS = await fetchAll('inventory_counts', 'counted_at,session_id,location,item_name,qty,earliest_expiration,expired_count,soon_count', 'counted_at'); } catch (e) { COUNTS = []; }
     LOG = log; ITEMS = items; STAFF = {}; staff.forEach(s => STAFF[s.call_number] = s.name);
     const sel = $('acSel'), cur = sel.value;
     sel.innerHTML = '<option value="">All aircraft</option>' + ac.map(a => '<option>' + esc(a.tail) + '</option>').join('');
@@ -172,6 +177,13 @@ function bars(map, color) {
   return rows.map(([n, c]) => '<div class="bar"><div class="lbl" title="' + esc(n) + '">' + esc(n) + '</div><div class="trk"><div class="fill" style="width:' + (c / max * 100) + '%;background:' + color + '"></div></div><div class="num">' + c + '</div></div>').join('');
 }
 
+function latestCount(loc) {
+  const rows = COUNTS.filter(c => c.location === loc); if (!rows.length) return null;
+  const at = rows.reduce((m, c) => c.counted_at > m ? c.counted_at : m, '');
+  const mine = rows.filter(c => c.counted_at.slice(0, 19) === at.slice(0, 19) || c.session_id === rows.find(r => r.counted_at === at).session_id);
+  const map = new Map(); mine.forEach(c => map.set(c.item_name, c)); return { at, map };
+}
+
 function render() {
   const days = +$('range').value, ac = $('acSel').value;
   const since = days ? Date.now() - days * 864e5 : 0;
@@ -182,14 +194,21 @@ function render() {
   const cards = (ac ? [ac] : [...new Set(LOG.map(r => r.aircraft))].sort()).map(t => {
     const r = rows.filter(x => x.aircraft === t);
     const on = r.filter(x => x.action === 'checkout').length, used = r.filter(x => x.action === 'used').length, swap = r.filter(x => x.action === 'expired_swap').length;
+    const cnt = latestCount(t);
     const net = new Map();
-    r.forEach(x => net.set(x.item_name, (net.get(x.item_name) || 0) + (x.action === 'checkout' ? 1 : -1)));
+    let netTotal = on - used - swap, note = '';
+    if (cnt) {                                   // a monthly count is the truth; add what happened after it
+      cnt.map.forEach((c, n) => net.set(n, c.qty));
+      LOG.filter(x => x.aircraft === t && x.scanned_at > cnt.at).forEach(x => net.set(x.item_name, Math.max(0, (net.get(x.item_name) || 0) + (x.action === 'checkout' ? 1 : -1))));
+      netTotal = [...net.values()].reduce((a, b) => a + b, 0);
+      note = '<div class="muted" style="font-size:13px;margin-bottom:6px">Counted ' + new Date(cnt.at).toLocaleDateString([], { month:'short', day:'numeric' }) + ', plus scans since</div>';
+    } else r.forEach(x => net.set(x.item_name, (net.get(x.item_name) || 0) + (x.action === 'checkout' ? 1 : -1)));
     const board = [...net.entries()].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]);
-    return '<div class="card"><h2>' + esc(t) + '</h2><div class="tiles">' +
+    return '<div class="card"><h2><img class="acimg" src="trauma-star.jpg" alt="">' + esc(t) + '</h2><div class="tiles">' +
       '<div class="tile on"><b>' + on + '</b><span>Put on</span></div>' +
       '<div class="tile used"><b>' + used + '</b><span>Used</span></div>' +
       '<div class="tile swap"><b>' + swap + '</b><span>Expired swaps</span></div>' +
-      '<div class="tile"><b>' + (on - used - swap) + '</b><span>Net on board</span></div></div>' +
+      '<div class="tile"><b>' + netTotal + '</b><span>On board</span></div></div>' + note +
       '<details><summary>On board by item (' + board.length + ')</summary>' +
       (board.length ? '<table>' + board.map(([n, c]) => '<tr><td>' + esc(n) + '</td><td class="n">' + c + '</td></tr>').join('') + '</table>' : '<div class="muted">Nothing</div>') + '</details></div>';
   });
@@ -209,6 +228,14 @@ function render() {
     '<div class="fill" style="width:' + (o.on / dmax * 100) + '%;background:var(--on);border-radius:0"></div>' +
     '<div class="fill" style="width:' + (o.off / dmax * 100) + '%;background:var(--used);border-radius:0"></div></div><div class="num" style="flex-basis:70px">' + o.on + ' on / ' + o.off + ' off</div></div>').join('')
     : '<div class="muted">Nothing yet</div>';
+
+  const cc = latestCount('CLOSET');
+  if (!cc) $('belowPar').innerHTML = '<div class="muted">No closet count yet. Use INVENTORY on the scan screen and choose CLOSET.</div>';
+  else {
+    const low = ITEMS.filter(i => i.par_level != null && i.par_level !== '' && ((cc.map.get(i.name) || { qty: 0 }).qty < +i.par_level) && cc.map.has(i.name));
+    $('belowPar').innerHTML = '<div class="muted" style="font-size:13px;margin-bottom:6px">Counted ' + new Date(cc.at).toLocaleDateString([], { month:'short', day:'numeric', year:'numeric' }) + '. Items counted that day only.</div>' +
+      (low.length ? '<div class="scroll"><table><tr><th>Item</th><th class="n">Counted</th><th class="n">Par</th></tr>' + low.map(i => '<tr><td>' + esc(i.name) + '</td><td class="n">' + cc.map.get(i.name).qty + '</td><td class="n">' + esc(i.par_level) + '</td></tr>').join('') + '</table></div>' : '<div class="muted">Nothing below par.</div>');
+  }
 
   // expiring on the shelf (items.earliest_expiration)
   const today = new Date().toISOString().slice(0, 10);
