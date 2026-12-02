@@ -1,0 +1,52 @@
+-- Monthly inventory: database side. Safe to run more than once.
+-- Paste into Supabase > SQL Editor > Run.
+
+create table if not exists public.inventory_counts (
+  id bigint generated always as identity primary key,
+  counted_at timestamptz not null default now(),
+  session_id uuid not null,
+  location text not null,              -- RR, FK, LK, NORTH, SOUTH or CLOSET
+  call_number text,
+  item_name text not null,
+  qty integer not null check (qty >= 0),
+  earliest_expiration date,
+  expired_count integer not null default 0,
+  soon_count integer not null default 0
+);
+
+create index if not exists inventory_counts_loc_time on public.inventory_counts (location, counted_at desc);
+
+alter table public.inventory_counts enable row level security;
+
+-- The dashboard reads counts with the public key; nothing can write directly.
+drop policy if exists "read counts" on public.inventory_counts;
+create policy "read counts" on public.inventory_counts for select using (true);
+
+-- The scan page saves a finished count through this function only.
+create or replace function public.save_inventory(p_location text, p_call text, p_rows jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  sid uuid := gen_random_uuid();
+  n integer;
+begin
+  if p_location is null or p_location = '' then raise exception 'location required'; end if;
+  insert into public.inventory_counts
+    (session_id, location, call_number, item_name, qty, earliest_expiration, expired_count, soon_count)
+  select sid, p_location, p_call,
+         r->>'item_name',
+         greatest(0, coalesce((r->>'qty')::int, 0)),
+         nullif(r->>'earliest_expiration', '')::date,
+         coalesce((r->>'expired_count')::int, 0),
+         coalesce((r->>'soon_count')::int, 0)
+  from jsonb_array_elements(p_rows) r
+  where coalesce(r->>'item_name', '') <> '';
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+grant execute on function public.save_inventory(text, text, jsonb) to anon, authenticated;
