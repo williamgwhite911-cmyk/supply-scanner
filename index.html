@@ -546,6 +546,9 @@ async function learn(name) {
   const p = parseGS1(raw);
   const key = p.gtin || raw;
   const it = items.find(i => i.name === name); if (!it) return;
+  const dup = items.find(i => i.barcode && i.name !== name && normKey(i.barcode) === normKey(key));
+  const msg = (dup ? 'WARNING: this barcode is already assigned to "' + dup.name + '".\n\n' : '') + 'Link this barcode to:\n\n' + name + '\n\nAre you sure?';
+  if (!window.confirm(msg)) return;
   it.barcode = key; LS.set('items', items); buildIndex();
   enqueueOp('learn_barcode', { p_item: name, p_key: key });
   closeLearn();
