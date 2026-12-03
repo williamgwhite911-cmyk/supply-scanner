@@ -200,7 +200,7 @@ function gs1Date(s) {
 
 function parseGS1(raw) {
   const out = { gtin:null, lot:null, expiry:null };
-  let s = String(raw || '').replace(/^\][A-Za-z]\d/, '').trim();   // drop symbology identifier like ]d2 or ]C1
+  let s = String(raw || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '').replace(/^\][A-Za-z]\d/, '').trim();   // also drop invisible direction marks the scanner can prepend   // drop symbology identifier like ]d2 or ]C1
   if (!s) return out;
   const fields = {};
   if (s.indexOf('(') >= 0) {                                      // human readable: (01)...(17)...
@@ -405,7 +405,7 @@ function statusFor(exp) {
 }
 
 async function onScan(rawIn) {
-  const raw = String(rawIn || '').replace(/\r|\n/g, '').trim();
+  const raw = String(rawIn || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '').replace(/\r|\n/g, '').trim();
   $('scanErr').textContent = '';
   if (!raw || !user) return;
   resetIdle();
