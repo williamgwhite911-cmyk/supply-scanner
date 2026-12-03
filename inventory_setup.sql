@@ -50,3 +50,18 @@ end;
 $$;
 
 grant execute on function public.save_inventory(text, text, jsonb) to anon, authenticated;
+
+-- Delete-a-scan support: each scan carries a client_id so a mistaken scan can be voided
+-- (own call number only, within 24 hours).
+alter table public.checkout_log add column if not exists client_id text;
+create index if not exists checkout_log_client_id on public.checkout_log (client_id);
+create or replace function public.void_checkout(p_client_id text, p_call text)
+returns integer language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  delete from public.checkout_log
+  where client_id = p_client_id and call_number = p_call and scanned_at > now() - interval '24 hours';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+grant execute on function public.void_checkout(text, text) to anon, authenticated;

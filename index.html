@@ -54,6 +54,8 @@
   #basket li { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
   #basket li:last-child { border-bottom:0; }
   #basket .n { font-weight:700; }
+  button.del { padding:6px 12px; min-width:44px; color:#b00020; font-weight:700; }
+  #basket li { align-items:center; }
   .status { font-size:14px; color:var(--muted); display:flex; gap:14px; flex-wrap:wrap; justify-content:space-between; }
   .pill { display:inline-block; padding:2px 10px; border-radius:99px; background:#e8eef3; font-size:13px; }
   .pill.bad { background:var(--badbg); color:var(--bad); } .pill.warn { background:var(--warnbg); color:var(--warn); } .pill.ok { background:var(--okbg); color:var(--ok); }
@@ -250,6 +252,8 @@ let user = null;              // { call, name, verified }
 let selAircraft = null;
 let mode = 'on';   // 'on' = put on aircraft, 'off' = take off aircraft
 let basket = new Map();       // item name -> count
+let scans = [];               // one entry per scan: { id, name }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 let lastItem = null;
 let idleTimer = null;
 let flushing = false;
@@ -380,7 +384,7 @@ async function doSignIn(codeRaw) {
     $('signErr').textContent = code + ' was not found. Use your call number, like H47.'; beep('bad'); return;
   } else { user = { call: code, name, verified: true }; }
   $('signInput').value = '';
-  basket = new Map(); renderBasket(); $('banner').className = 'hidden'; $('banner').classList.add('hidden');
+  basket = new Map(); scans = []; renderBasket(); $('banner').className = 'hidden'; $('banner').classList.add('hidden');
   show('Scan'); resetIdle(); beep('ok');
 }
 
@@ -418,7 +422,8 @@ async function onScan(rawIn) {
   if (sheetItem) {                                   // item-sheet code: no wrapper needed, take-off only
     if (mode === 'inv') { invAdd(sheetItem, null, null, 'unknown', raw); return; }
     if (mode !== 'off') { $('scanErr').textContent = 'Item-sheet codes are for TAKE OFF only.'; beep('bad'); return; }
-    enqueue({ action:'used', scanned_at:new Date().toISOString(), call_number:user.call, aircraft:selAircraft, item_name:sheetItem.name,
+    const cid1 = uid(); scans.push({ id: cid1, name: sheetItem.name });
+    enqueue({ client_id: cid1, action:'used', scanned_at:new Date().toISOString(), call_number:user.call, aircraft:selAircraft, item_name:sheetItem.name,
               raw_scan:raw, lot:null, expiration_date:null, expiry_status:'unknown', mission_number:$('mission').value.trim() || null });
     basket.set(sheetItem.name, (basket.get(sheetItem.name) || 0) + 1);
     lastItem = sheetItem; lastRaw = raw; renderBasket(); showBanner(sheetItem, 'ok', null, null, false, 'used');
@@ -433,7 +438,9 @@ async function onScan(rawIn) {
   const st = statusFor(expiry);
   if (mode === 'inv') { invAdd(item, expiry, p.lot, st, raw); return; }
   const action = mode === 'on' ? 'checkout' : (st === 'expired' || st === 'expiring_30' ? 'expired_swap' : 'used');
+  const cid = uid(); scans.push({ id: cid, name: item.name });
   enqueue({
+    client_id: cid,
     action,
     scanned_at: new Date().toISOString(),
     call_number: user.call,
@@ -486,7 +493,7 @@ function renderInv() {
     return '<li data-n="' + esc(n) + '"><div class="nm">' + esc(n) + '<small>' + (it.par_level != null && it.par_level !== '' ? 'par ' + esc(it.par_level) : '') +
       (r.exp ? ' &middot; earliest exp ' + esc(r.exp) : '') + (r.expired ? ' &middot; <span class="low">' + r.expired + ' expired</span>' : '') +
       (r.soon ? ' &middot; ' + r.soon + ' within 30 days' : '') + (low ? ' &middot; <span class="low">below par</span>' : '') + '</small></div>' +
-      '<button class="light stp" data-a="-">&minus;</button><input class="qty" type="number" inputmode="numeric" min="0" value="' + r.qty + '"><button class="light stp" data-a="+">+</button></li>';
+      '<button class="light stp" data-a="-">&minus;</button><input class="qty" type="number" inputmode="numeric" min="0" value="' + r.qty + '"><button class="light stp" data-a="+">+</button><button class="light del" data-a="rm" title="Remove item">&#10005;</button></li>';
   }).join('') || '<li style="color:var(--muted)">Scan items, or tap Count by hand</li>';
 }
 function openInvPick() {
@@ -518,11 +525,21 @@ function renderMode() {
   $('basketTitle').textContent = mode === 'on' ? 'Put on this aircraft' : 'Taken off this aircraft';
 }
 
+function delScan(name) {
+  let k = -1; for (let i = scans.length - 1; i >= 0; i--) if (scans[i].name === name) { k = i; break; }
+  if (k < 0) return;
+  const s = scans.splice(k, 1)[0];
+  const c = (basket.get(name) || 1) - 1; if (c > 0) basket.set(name, c); else basket.delete(name);
+  LS.set('pending', LS.get('pending', []).filter(r => r.client_id !== s.id));   // not uploaded yet: just drop it
+  enqueueOp('void_checkout', { p_client_id: s.id, p_call: user.call });          // already uploaded: remove it from the log
+  setTimeout(flush, 2000);
+  renderBasket(); $('banner').className = 'hidden'; beep('warn'); $('scanInput').focus();
+}
 function renderBasket() {
   const rows = [...basket.entries()].reverse();
   const total = rows.reduce((s, r) => s + r[1], 0);
   $('basketCount').textContent = total + (total === 1 ? ' item' : ' items');
-  $('basket').innerHTML = rows.map(([n, c]) => '<li><span>' + esc(n) + '</span><span class="n">&times; ' + c + '</span></li>').join('') ||
+  $('basket').innerHTML = rows.map(([n, c]) => '<li data-n="' + esc(n) + '"><span style="flex:1">' + esc(n) + '</span><span class="n">&times; ' + c + '</span><button class="light del" title="Remove one">&#10005;</button></li>').join('') ||
     '<li style="color:var(--muted)">Nothing scanned yet</li>';
 }
 
@@ -575,7 +592,7 @@ function init() {
   burstSubmit($('scanInput'), onScan);
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
-  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; basket = new Map(); if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
+  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
   $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { selAircraft = t; renderAircraft(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
@@ -585,8 +602,10 @@ function init() {
   $('invClear').onclick = () => { inv = new Map(); renderInv(); $('invDone').textContent = ''; };
   $('invList').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const n = b.closest('li').dataset.n, r = inv.get(n); if (!r) return;
+    if (b.dataset.a === 'rm') { inv.delete(n); resetIdle(); renderInv(); return; }
     r.qty = Math.max(0, r.qty + (b.dataset.a === '+' ? 1 : -1)); resetIdle(); renderInv();
   };
+  $('basket').onclick = e => { const b = e.target.closest('button'); if (b) { resetIdle(); delScan(b.closest('li').dataset.n); } };
   $('invList').onchange = e => { const n = e.target.closest('li').dataset.n, r = inv.get(n); if (!r) return; r.qty = Math.max(0, parseInt(e.target.value, 10) || 0); resetIdle(); renderInv(); };
   $('banner').onclick = async e => {
     if (e.target.id !== 'expSave' || !lastItem) return;
