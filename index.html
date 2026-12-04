@@ -519,9 +519,15 @@ function renderInv() {
     const low = it.par_level != null && it.par_level !== '' && r.qty < +it.par_level;
     return '<li data-n="' + esc(n) + '"><div class="nm">' + esc(n) + '<small>' + (it.par_level != null && it.par_level !== '' ? 'par ' + esc(it.par_level) : '') +
       (r.exp ? ' &middot; earliest exp ' + esc(r.exp) : '') + (r.expired ? ' &middot; <span class="low">' + r.expired + ' expired</span>' : '') +
-      (r.soon ? ' &middot; ' + r.soon + ' within 30 days' : '') + (low ? ' &middot; <span class="low">below par</span>' : '') + '</small></div>' +
+      (r.soon ? ' &middot; ' + r.soon + ' within 30 days' : '') + (low ? ' &middot; <span class="low">below par</span>' : '') + (onboardLoc && onboardLoc === selAircraft ? ' &middot; system expects ' + (onboard.get(n) || 0) : '') + '</small></div>' +
       '<button class="light stp" data-a="-">&minus;</button><input class="qty" type="number" inputmode="numeric" min="0" value="' + r.qty + '"><button class="light stp" data-a="+">+</button><button class="light del" data-a="rm" title="Remove item">&#10005;</button></li>';
-  }).join('') || '<li style="color:var(--muted)">Scan items, or tap Count by hand</li>';
+  }).join('') || ('<li style="color:var(--muted)">Scan items, or tap Count by hand. This is a fresh count: it starts empty and shows what you scan now.</li>' + expectedList());
+}
+function expectedList() {
+  if (!(onboardLoc && onboardLoc === selAircraft)) return '';
+  const ex = [...onboard.entries()].filter(e => e[1] > 0);
+  if (!ex.length) return '<li style="color:var(--muted)">The system expects nothing on ' + esc(selAircraft) + ' yet.</li>';
+  return '<li style="font-weight:800;margin-top:8px">The system expects on ' + esc(selAircraft) + ':</li>' + ex.map(e => '<li style="color:var(--muted)"><span style="flex:1">' + esc(e[0]) + '</span><span class="n">&times; ' + e[1] + '</span></li>').join('');
 }
 function openInvPick() {
   invPick = true; $('modalTitle').textContent = 'Count by hand. Which item?'; $('learnRawRow').classList.add('hidden');
@@ -747,7 +753,7 @@ function init() {
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
   $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
-  $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { selAircraft = t; fetchOnboard(t); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
+  $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { selAircraft = t; fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
   $('learnCancel').onclick = closeLearn;
