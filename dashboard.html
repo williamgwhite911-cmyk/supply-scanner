@@ -246,11 +246,11 @@ function render() {
 
   // expiring on the shelf (items.earliest_expiration)
   const today = new Date().toISOString().slice(0, 10);
-  const in60 = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
+  const in60 = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10), in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), in60b = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
   const exp = ITEMS.filter(i => i.earliest_expiration && i.earliest_expiration <= in60).sort((a, b) => a.earliest_expiration.localeCompare(b.earliest_expiration));
   $('expTbl').innerHTML = exp.length ? '<tr><th>Item</th><th>Where</th><th>Expires</th></tr>' + exp.map(i =>
-    '<tr><td>' + esc(i.name) + '</td><td>' + esc(i.sub_container || '') + '</td><td>' + esc(i.earliest_expiration) + (i.earliest_expiration < today ? ' <span class="tag t-expired_swap">EXPIRED</span>' : '') + '</td></tr>').join('')
-    : '<tr><td class="muted">Nothing expiring in the next 60 days</td></tr>';
+    '<tr><td>' + esc(i.name) + '</td><td>' + esc(i.sub_container || '') + '</td><td>' + esc(i.earliest_expiration) + (i.earliest_expiration < today ? ' <span class="tag t-expired_swap">EXPIRED</span>' : i.earliest_expiration <= in30 ? ' <span class="tag t-expired_swap">1 month</span>' : i.earliest_expiration <= in60b ? ' <span class="tag t-damaged">2 months</span>' : ' <span class="tag t-returned">3 months</span>') + '</td></tr>').join('')
+    : '<tr><td class="muted">Nothing expiring in the next 3 months</td></tr>';
 
   $('kitTbl').innerHTML = KITS.length ? '<tr><th>Kit</th><th>Where it is</th><th>Code</th><th>Last moved</th></tr>' + KITS.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + esc(k.location) + '</td><td>' + esc(k.barcode) + '</td><td>' + new Date(k.updated_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td></tr>').join('') : '<tr><td class="muted">No kits registered yet</td></tr>';
   $('kitMoves').innerHTML = KMOVES.length ? '<tr><th>When</th><th>Kit</th><th>From</th><th>To</th><th>Who</th></tr>' + KMOVES.map(m => '<tr><td>' + new Date(m.moved_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(m.kit_name) + '</td><td>' + esc(m.from_loc) + '</td><td>' + esc(m.to_loc) + '</td><td>' + esc(STAFF[m.call_number] || m.call_number) + '</td></tr>').join('') : '<tr><td class="muted">No kit moves yet</td></tr>';

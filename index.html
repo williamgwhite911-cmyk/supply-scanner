@@ -33,11 +33,11 @@
   .ac.mode.off { background:#7a2e0e; color:#fff; }
   #banner { border-radius:14px; padding:16px; margin-bottom:14px; border:2px solid var(--line); background:var(--card); }
   #banner.ok { background:var(--okbg); border-color:var(--ok); }
-  #banner.expiring_30 { background:var(--warnbg); border-color:var(--warn); }
+  #banner.expiring_30, #banner.expiring_60, #banner.expiring_90 { background:var(--warnbg); border-color:var(--warn); }
   #banner.expired { background:var(--badbg); border-color:var(--bad); }
   #banner.unknown { background:#eef1f4; border-color:#9aa7b3; }
   #banner .flag { font-weight:800; letter-spacing:.04em; font-size:15px; }
-  #banner.expired .flag { color:var(--bad); } #banner.expiring_30 .flag { color:var(--warn); } #banner.ok .flag { color:var(--ok); }
+  #banner.expired .flag { color:var(--bad); } #banner.expiring_30 .flag, #banner.expiring_60 .flag, #banner.expiring_90 .flag { color:var(--warn); } #banner.ok .flag { color:var(--ok); }
   #banner .name { font-size:24px; font-weight:700; margin:4px 0; }
   #banner .meta { color:var(--muted); font-size:15px; }
   #banner .goesto { font-size:85px; line-height:1.05; font-weight:800; margin:8px 0; }
@@ -416,9 +416,11 @@ function resetIdle() {
 function statusFor(exp) {
   if (!exp) return 'unknown';
   const today = ymd(new Date());
-  const lim = new Date(); lim.setDate(lim.getDate() + EXPIRING_DAYS);
+  const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
   if (exp < today) return 'expired';
-  if (exp <= ymd(lim)) return 'expiring_30';
+  if (exp <= inDays(EXPIRING_DAYS)) return 'expiring_30';
+  if (exp <= inDays(60)) return 'expiring_60';
+  if (exp <= inDays(90)) return 'expiring_90';
   return 'ok';
 }
 
@@ -470,15 +472,15 @@ async function onScan(rawIn) {
   });
   basket.set(item.name, (basket.get(item.name) || 0) + 1);
   lastItem = item; lastRaw = raw; renderBasket(); showBanner(item, st, expiry, p.lot, !p.expiry && !item.earliest_expiration, action);
-  beep(st === 'expired' ? 'bad' : st === 'expiring_30' ? 'warn' : 'ok');
+  beep(st === 'expired' ? 'bad' : /^expiring/.test(st) ? 'warn' : 'ok');
 }
 
 function showBanner(item, st, expiry, lot, askExpiry, action) {
   const b = $('banner');
   const REASON_TXT = { used:'LOGGED: USED ON PATIENT', expired_swap:'LOGGED: EXPIRED', damaged:'LOGGED: DAMAGED', returned:'LOGGED: RETURNED', missing:'LOGGED: MISSING' };
   const where = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : '';
-  const warn = { expiring_30:' (EXPIRES WITHIN 30 DAYS)', expired:' (EXPIRED. Tell the crew)', unknown:' (NO EXPIRATION ON FILE)' }[st] || '';
-  const flag = action === 'checkout' ? 'ADDED TO ' + where.toUpperCase() + warn : REASON_TXT[action] || { ok:'OK', expiring_30:'EXPIRES WITHIN 30 DAYS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
+  const warn = { expiring_30:' (EXPIRES WITHIN 1 MONTH)', expiring_60:' (EXPIRES WITHIN 2 MONTHS)', expiring_90:' (EXPIRES WITHIN 3 MONTHS)', expired:' (EXPIRED. Tell the crew)', unknown:' (NO EXPIRATION ON FILE)' }[st] || '';
+  const flag = action === 'checkout' ? 'ADDED TO ' + where.toUpperCase() + warn : REASON_TXT[action] || { ok:'OK', expiring_30:'EXPIRES WITHIN 1 MONTH', expiring_60:'EXPIRES WITHIN 2 MONTHS', expiring_90:'EXPIRES WITHIN 3 MONTHS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
   const picker = (action && action !== 'checkout' && lastScanId) ?
     '<div style="margin-top:10px;font-size:13px">Why is it coming off?</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
     REASONS.map(r => '<button class="' + (r[0] === action ? '' : 'light') + '" data-reason="' + r[0] + '" style="flex:1;min-width:120px">' + r[1] + '</button>').join('') + '</div>' : '';
@@ -505,7 +507,7 @@ function invAdd(item, expiry, lot, st, raw) {
   inv.delete(item.name); inv.set(item.name, r);
   lastItem = item; lastRaw = raw || ''; renderInv(); showBanner(item, st, expiry, lot, false, null);
   $('invDone').textContent = '';
-  beep(st === 'expired' ? 'bad' : st === 'expiring_30' ? 'warn' : 'ok');
+  beep(st === 'expired' ? 'bad' : /^expiring/.test(st) ? 'warn' : 'ok');
 }
 function renderInv() {
   const rows = [...inv.entries()].reverse();
