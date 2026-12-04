@@ -31,6 +31,10 @@
   .row { display:flex; gap:10px; flex-wrap:wrap; }
   .ac { flex:1; min-width:110px; font-size:28px; font-weight:800; padding:24px 16px; min-height:84px; background:#e8eef3; color:var(--ink); }
   .ac.on { background:var(--brand); color:#fff; }
+  .ac.base.north, .ac.base.south { color:#fff; min-height:110px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
+  .ac.base.north { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(images-5.jpeg) center/cover; }
+  .ac.base.south { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(images-4.jpeg) center/cover; }
+  .ac.base.north.on, .ac.base.south.on { border-color:#ffd54a; }
   .ac.pic { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(trauma-star.jpg) center/cover; color:#fff; min-height:110px; font-size:40px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
   .ac.pic.on { background:linear-gradient(rgba(11,61,107,.12),rgba(11,61,107,.12)), url(trauma-star.jpg) center/cover; border-color:#ffd54a; }
   .ac.base { font-size:24px; letter-spacing:.04em; }
@@ -332,7 +336,7 @@ function renderAircraft() {
   const BASES = ['NORTH', 'SOUTH'];
   const tails = aircraft.filter(t => BASES.indexOf(t) < 0), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
   const locs = tails.concat(bases, mode === 'inv' || mode === 'kit' ? ['CLOSET'] : []);
-  $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base') + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('');
+  $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base' + (t === 'NORTH' ? ' north' : t === 'SOUTH' ? ' south' : '')) + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('');
 }
 
 /* ---------- Upload queue (offline support) ---------- */
