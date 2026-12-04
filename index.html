@@ -566,6 +566,10 @@ function renderRun() {
   $('runRow').classList.toggle('hidden', mode !== 'off');
   $('runBtns').innerHTML = REASONS.map(r => '<button class="' + (r[0] === runReason ? '' : 'light') + '" data-r="' + r[0] + '" style="flex:1;min-width:110px">' + r[1] + '</button>').join('');
 }
+function setBasketTitle() {
+  const w = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : 'this aircraft';
+  $('basketTitle').textContent = mode === 'on' ? 'Added to ' + w : 'Removed from ' + w;
+}
 function renderMode() {
   renderRun();
   document.querySelectorAll('#modeRow .mode').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.classList.toggle('off', b.dataset.m === 'off' && mode === 'off'); b.classList.toggle('inv', b.dataset.m === 'inv' && mode === 'inv'); });
@@ -573,7 +577,7 @@ function renderMode() {
   $('invCard').classList.toggle('hidden', mode !== 'inv'); $('kitCard').classList.toggle('hidden', mode !== 'kit'); $('basketCard').classList.toggle('hidden', mode === 'inv' || mode === 'kit');
   if (mode !== 'inv' && mode !== 'kit' && selAircraft === 'CLOSET') selAircraft = null;
   renderAircraft(); renderInv(); renderKit();
-  $('basketTitle').textContent = mode === 'on' ? 'Added to this aircraft' : 'Removed from this aircraft';
+  setBasketTitle();
 }
 
 async function fetchOnboard(loc) {
@@ -779,7 +783,7 @@ function init() {
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
   $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
-  $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { selAircraft = t; fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
+  $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
   $('learnCancel').onclick = closeLearn;
