@@ -40,7 +40,7 @@
   th { color:var(--muted); font-weight:600; }
   td.n, th.n { text-align:right; }
   .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-weight:700; }
-  .t-checkout { background:var(--bg); color:var(--on); } .t-used { background:var(--bg); color:var(--used); } .t-expired_swap { background:var(--badbg); color:var(--swap); }
+  .t-checkout { background:var(--bg); color:var(--on); } .t-used { background:var(--bg); color:var(--used); } .t-expired_swap { background:var(--badbg); color:var(--swap); } .t-damaged { background:var(--badbg); color:var(--warn); } .t-returned { background:var(--bg); color:var(--on); }
   .hidden { display:none !important; }
   .muted { color:var(--muted); }
   .err { color:var(--swap); min-height:1.4em; }
@@ -107,7 +107,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 const LS = { get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
 const cleanUrl = u => { try { return new URL(String(u).trim()).origin; } catch (e) { return String(u).trim().replace(/\/+$/, ''); } };
-const LABEL = { checkout:'Put on', used:'Used', expired_swap:'Expired swap' };
+const LABEL = { checkout:'Put on', used:'Used on patient', expired_swap:'Expired', damaged:'Damaged', returned:'Returned' };
 
 let sb = null, LOG = [], ITEMS = [], STAFF = {}, COUNTS = [];
 
@@ -193,10 +193,10 @@ function render() {
   const tails = [...new Set(rows.map(r => r.aircraft))].sort();
   const cards = (ac ? [ac] : [...new Set(LOG.map(r => r.aircraft))].sort((x, y) => (['NORTH','SOUTH'].indexOf(x) >= 0) - (['NORTH','SOUTH'].indexOf(y) >= 0) || x.localeCompare(y))).map(t => {
     const r = rows.filter(x => x.aircraft === t);
-    const on = r.filter(x => x.action === 'checkout').length, used = r.filter(x => x.action === 'used').length, swap = r.filter(x => x.action === 'expired_swap').length;
+    const on = r.filter(x => x.action === 'checkout').length, used = r.filter(x => x.action === 'used').length, swap = r.filter(x => x.action === 'expired_swap').length, dmg = r.filter(x => x.action === 'damaged').length, ret = r.filter(x => x.action === 'returned').length;
     const cnt = latestCount(t);
     const net = new Map();
-    let netTotal = on - used - swap, note = '';
+    let netTotal = on - used - swap - dmg - ret, note = '';
     if (cnt) {                                   // a monthly count is the truth; add what happened after it
       cnt.map.forEach((c, n) => net.set(n, c.qty));
       LOG.filter(x => x.aircraft === t && x.scanned_at > cnt.at).forEach(x => net.set(x.item_name, Math.max(0, (net.get(x.item_name) || 0) + (x.action === 'checkout' ? 1 : -1))));
@@ -207,7 +207,9 @@ function render() {
     return '<div class="card"><h2>' + (t === 'NORTH' || t === 'SOUTH' ? '' : '<img class="acimg" src="trauma-star.jpg" alt="">') + esc(t) + (t === 'NORTH' || t === 'SOUTH' ? ' base bags' : '') + '</h2><div class="tiles">' +
       '<div class="tile on"><b>' + on + '</b><span>Put on</span></div>' +
       '<div class="tile used"><b>' + used + '</b><span>Used</span></div>' +
-      '<div class="tile swap"><b>' + swap + '</b><span>Expired swaps</span></div>' +
+      '<div class="tile swap"><b>' + swap + '</b><span>Expired</span></div>' +
+      '<div class="tile"><b>' + dmg + '</b><span>Damaged</span></div>' +
+      '<div class="tile"><b>' + ret + '</b><span>Returned</span></div>' +
       '<div class="tile"><b>' + netTotal + '</b><span>On board</span></div></div>' + note +
       '<details><summary>On board by item (' + board.length + ')</summary>' +
       (board.length ? '<table>' + board.map(([n, c]) => '<tr><td>' + esc(n) + '</td><td class="n">' + c + '</td></tr>').join('') + '</table>' : '<div class="muted">Nothing</div>') + '</details></div>';

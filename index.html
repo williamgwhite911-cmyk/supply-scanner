@@ -252,6 +252,9 @@ let user = null;              // { call, name, verified }
 let selAircraft = null;
 let mode = 'on';   // 'on' = put on aircraft, 'off' = take off aircraft
 let basket = new Map();       // item name -> count
+let lastScanId = null, lastScanAction = null;
+const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North', SOUTH:'South' };
+const REASONS = [['used','Used on patient'],['expired_swap','Expired'],['damaged','Damaged'],['returned','Returned']];
 let scans = [];               // one entry per scan: { id, name }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 let lastItem = null;
@@ -422,7 +425,7 @@ async function onScan(rawIn) {
   if (sheetItem) {                                   // item-sheet code: no wrapper needed, take-off only
     if (mode === 'inv') { invAdd(sheetItem, null, null, 'unknown', raw); return; }
     if (mode !== 'off') { $('scanErr').textContent = 'Item-sheet codes are for TAKE OFF only.'; beep('bad'); return; }
-    const cid1 = uid(); scans.push({ id: cid1, name: sheetItem.name });
+    const cid1 = uid(); scans.push({ id: cid1, name: sheetItem.name }); lastScanId = cid1; lastScanAction = 'used';
     enqueue({ client_id: cid1, action:'used', scanned_at:new Date().toISOString(), call_number:user.call, aircraft:selAircraft, item_name:sheetItem.name,
               raw_scan:raw, lot:null, expiration_date:null, expiry_status:'unknown', mission_number:$('mission').value.trim() || null });
     basket.set(sheetItem.name, (basket.get(sheetItem.name) || 0) + 1);
@@ -438,7 +441,7 @@ async function onScan(rawIn) {
   const st = statusFor(expiry);
   if (mode === 'inv') { invAdd(item, expiry, p.lot, st, raw); return; }
   const action = mode === 'on' ? 'checkout' : (st === 'expired' || st === 'expiring_30' ? 'expired_swap' : 'used');
-  const cid = uid(); scans.push({ id: cid, name: item.name });
+  const cid = uid(); scans.push({ id: cid, name: item.name }); lastScanId = cid; lastScanAction = action;
   enqueue({
     client_id: cid,
     action,
@@ -459,14 +462,20 @@ async function onScan(rawIn) {
 
 function showBanner(item, st, expiry, lot, askExpiry, action) {
   const b = $('banner');
-  const flag = action === 'used' ? 'LOGGED: USED ON PATIENT' : action === 'expired_swap' ? 'LOGGED: EXPIRED SWAP' : { ok:'OK', expiring_30:'EXPIRES WITHIN 30 DAYS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
+  const REASON_TXT = { used:'LOGGED: USED ON PATIENT', expired_swap:'LOGGED: EXPIRED', damaged:'LOGGED: DAMAGED', returned:'LOGGED: RETURNED' };
+  const where = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : '';
+  const warn = { expiring_30:' (EXPIRES WITHIN 30 DAYS)', expired:' (EXPIRED. Tell the crew)', unknown:' (NO EXPIRATION ON FILE)' }[st] || '';
+  const flag = action === 'checkout' ? 'ADDED TO ' + where.toUpperCase() + warn : REASON_TXT[action] || { ok:'OK', expiring_30:'EXPIRES WITHIN 30 DAYS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
+  const picker = (action && action !== 'checkout' && lastScanId) ?
+    '<div style="margin-top:10px;font-size:13px">Why is it coming off?</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
+    REASONS.map(r => '<button class="' + (r[0] === action ? '' : 'light') + '" data-reason="' + r[0] + '" style="flex:1;min-width:120px">' + r[1] + '</button>').join('') + '</div>' : '';
   const dir = mode === 'off' ? 'COMING OFF' : mode === 'inv' ? 'COUNTING' : 'GOING TO';
   b.className = st;
   b.innerHTML =
     '<div class="flag">' + flag + '</div>' +
     '<div class="name">' + esc(item.name) + '</div>' +
     (selAircraft ? '<div class="goesto"><span>' + dir + '</span> ' + esc(selAircraft) + '</div>' : '') +
-    (expiry ? '<div class="exp">Expires ' + esc(expiry) + '</div>' : '') +
+    (expiry ? '<div class="exp">Expires ' + esc(expiry) + '</div>' : '') + picker +
     '<div class="meta">' + esc(item.sub_container || '') + (lot ? ' &middot; lot ' + esc(lot) : '') + '</div>' +
     (lastRaw ? '<div class="meta" style="margin-top:6px;font-size:12px;word-break:break-all">scan: ' + esc(lastRaw) + '</div>' : '') +
     (askExpiry ? '<div style="margin-top:12px"><label>Enter the expiration date once and it will be remembered for this item:</label>' +
@@ -525,6 +534,15 @@ function renderMode() {
   $('basketTitle').textContent = mode === 'on' ? 'Put on this aircraft' : 'Taken off this aircraft';
 }
 
+function setReason(act) {
+  const id = lastScanId; if (!id || !user) return;
+  const q = LS.get('pending', []); q.forEach(r => { if (r.client_id === id) r.action = act; }); LS.set('pending', q);   // not uploaded yet
+  enqueueOp('set_checkout_action', { p_client_id: id, p_call: user.call, p_action: act });                              // already uploaded
+  setTimeout(flush, 2000);
+  lastScanAction = act;
+  if (lastItem) showBanner(lastItem, 'ok', null, null, false, act);
+  beep('ok'); $('scanInput').focus();
+}
 function delScan(name) {
   let k = -1; for (let i = scans.length - 1; i >= 0; i--) if (scans[i].name === name) { k = i; break; }
   if (k < 0) return;
@@ -608,6 +626,8 @@ function init() {
   $('basket').onclick = e => { const b = e.target.closest('button'); if (b) { resetIdle(); delScan(b.closest('li').dataset.n); } };
   $('invList').onchange = e => { const n = e.target.closest('li').dataset.n, r = inv.get(n); if (!r) return; r.qty = Math.max(0, parseInt(e.target.value, 10) || 0); resetIdle(); renderInv(); };
   $('banner').onclick = async e => {
+    const rb = e.target.closest && e.target.closest('button[data-reason]');
+    if (rb && lastScanId) { setReason(rb.dataset.reason); return; }
     if (e.target.id !== 'expSave' || !lastItem) return;
     const d = $('expInput').value; if (!d) return;
     lastItem.earliest_expiration = d; LS.set('items', items);
