@@ -591,8 +591,8 @@ function parBar(name) {
   if (!(onboardLoc && onboardLoc === selAircraft) || !acPar.has(name)) return '';
   const par = acPar.get(name), have = onboard.get(name) || 0, pct = par ? Math.min(100, Math.round(have / par * 100)) : 0;
   const col = have >= par ? '#1b7f3b' : have >= Math.ceil(par / 2) ? '#c98a00' : '#b3261e';
-  return '<div style="margin-top:8px"><div style="font-size:20px;font-weight:800">' + have + ' of ' + par + (have < par ? ' (' + (par - have) + ' short)' : ' (full)') + '</div>' +
-    '<div style="height:18px;background:#e3e8ec;border-radius:9px;overflow:hidden;margin-top:4px"><div style="height:100%;width:' + pct + '%;background:' + col + '"></div></div></div>';
+  return '<div style="margin-top:8px;background:#fff;color:#14202b;border-radius:10px;padding:8px 10px"><div style="font-size:22px;font-weight:800;color:' + col + '">' + (have >= par ? 'PAR OK: ' : have >= Math.ceil(par / 2) ? 'LOW: ' : 'VERY LOW: ') + have + ' of ' + par + (have < par ? ' (' + (par - have) + ' short)' : ' (full)') + '</div>' +
+    '<div style="height:20px;background:#e3e8ec;border:2px solid ' + col + ';border-radius:10px;overflow:hidden;margin-top:4px"><div style="height:100%;width:' + pct + '%;background:' + col + '"></div></div></div>';
 }
 function onboardAdj(name, d) { if (onboardLoc && onboardLoc === selAircraft) onboard.set(name, Math.max(0, (onboard.get(name) || 0) + d)); }
 let kit = null;          // a single kit or asset that was scanned: { kind, id, name, barcode, location, status }
