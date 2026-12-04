@@ -80,3 +80,23 @@ begin
   return n;
 end $$;
 grant execute on function public.set_checkout_action(text, text, text) to anon, authenticated;
+
+-- Running closet stock: last CLOSET count, less put-ons since, plus returns since.
+create or replace function public.closet_stock()
+returns table(item_name text, on_hand integer, counted_at timestamptz)
+language sql security definer set search_path = public as $$
+  with last as (
+    select session_id, max(counted_at) as t0 from public.inventory_counts
+    where upper(location) = 'CLOSET'
+    group by session_id order by max(counted_at) desc limit 1
+  ), base as (
+    select c.item_name, sum(c.qty)::int as qty, l.t0 from public.inventory_counts c join last l on l.session_id = c.session_id group by c.item_name, l.t0
+  )
+  select b.item_name,
+         greatest(0, b.qty
+           - coalesce((select count(*) from public.checkout_log x where x.item_name = b.item_name and x.action = 'checkout' and x.scanned_at > b.t0), 0)::int
+           + coalesce((select count(*) from public.checkout_log x where x.item_name = b.item_name and x.action = 'returned' and x.scanned_at > b.t0), 0)::int) as on_hand,
+         b.t0
+  from base b;
+$$;
+grant execute on function public.closet_stock() to anon, authenticated;

@@ -252,6 +252,7 @@ let user = null;              // { call, name, verified }
 let selAircraft = null;
 let mode = 'on';   // 'on' = put on aircraft, 'off' = take off aircraft
 let basket = new Map();       // item name -> count
+let closet = new Map();      // item name -> units left in the closet (from the last closet count)
 let lastScanId = null, lastScanAction = null;
 const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North', SOUTH:'South' };
 const REASONS = [['used','Used on patient'],['expired_swap','Expired'],['damaged','Damaged'],['returned','Returned']];
@@ -304,6 +305,8 @@ async function loadData() {
     const b = await sb.from('aircraft').select('tail').order('tail');
     if (b.error) loadErr += (loadErr ? ' | ' : '') + 'aircraft: ' + (b.error.message || b.error.code || 'error');
     else if (b.data && b.data.length) { aircraft = b.data.map(r => r.tail); LS.set('aircraft', aircraft); }
+    const c = await sb.rpc('closet_stock');
+    if (!c.error && c.data) { closet = new Map(c.data.map(r => [r.item_name, +r.on_hand])); }
   } catch (e) { loadErr = 'Could not reach the database: ' + (e.message || e); }
   buildIndex(); renderAircraft(); status();
 }
@@ -425,7 +428,7 @@ async function onScan(rawIn) {
   if (sheetItem) {                                   // item-sheet code: no wrapper needed, take-off only
     if (mode === 'inv') { invAdd(sheetItem, null, null, 'unknown', raw); return; }
     if (mode !== 'off') { $('scanErr').textContent = 'Item-sheet codes are for TAKE OFF only.'; beep('bad'); return; }
-    const cid1 = uid(); scans.push({ id: cid1, name: sheetItem.name }); lastScanId = cid1; lastScanAction = 'used';
+    const cid1 = uid(); scans.push({ id: cid1, name: sheetItem.name, action: 'used' }); lastScanId = cid1; lastScanAction = 'used';
     enqueue({ client_id: cid1, action:'used', scanned_at:new Date().toISOString(), call_number:user.call, aircraft:selAircraft, item_name:sheetItem.name,
               raw_scan:raw, lot:null, expiration_date:null, expiry_status:'unknown', mission_number:$('mission').value.trim() || null });
     basket.set(sheetItem.name, (basket.get(sheetItem.name) || 0) + 1);
@@ -441,7 +444,8 @@ async function onScan(rawIn) {
   const st = statusFor(expiry);
   if (mode === 'inv') { invAdd(item, expiry, p.lot, st, raw); return; }
   const action = mode === 'on' ? 'checkout' : (st === 'expired' || st === 'expiring_30' ? 'expired_swap' : 'used');
-  const cid = uid(); scans.push({ id: cid, name: item.name }); lastScanId = cid; lastScanAction = action;
+  const cid = uid(); scans.push({ id: cid, name: item.name, action }); lastScanId = cid; lastScanAction = action;
+  closetAdj(item.name, action === 'checkout' ? -1 : 0);
   enqueue({
     client_id: cid,
     action,
@@ -475,7 +479,8 @@ function showBanner(item, st, expiry, lot, askExpiry, action) {
     '<div class="flag">' + flag + '</div>' +
     '<div class="name">' + esc(item.name) + '</div>' +
     (selAircraft ? '<div class="goesto"><span>' + dir + '</span> ' + esc(selAircraft) + '</div>' : '') +
-    (expiry ? '<div class="exp">Expires ' + esc(expiry) + '</div>' : '') + picker +
+    (expiry ? '<div class="exp">Expires ' + esc(expiry) + '</div>' : '') +
+    ((action === 'checkout' || action === 'returned') && closet.has(item.name) ? '<div style="font-size:22px;font-weight:800;margin-top:8px">' + closet.get(item.name) + ' left in the closet</div>' : '') + picker +
     '<div class="meta">' + esc(item.sub_container || '') + (lot ? ' &middot; lot ' + esc(lot) : '') + '</div>' +
     (lastRaw ? '<div class="meta" style="margin-top:6px;font-size:12px;word-break:break-all">scan: ' + esc(lastRaw) + '</div>' : '') +
     (askExpiry ? '<div style="margin-top:12px"><label>Enter the expiration date once and it will be remembered for this item:</label>' +
@@ -534,11 +539,13 @@ function renderMode() {
   $('basketTitle').textContent = mode === 'on' ? 'Put on this aircraft' : 'Taken off this aircraft';
 }
 
+function closetAdj(name, d) { if (d && closet.has(name)) closet.set(name, Math.max(0, closet.get(name) + d)); }
 function setReason(act) {
   const id = lastScanId; if (!id || !user) return;
   const q = LS.get('pending', []); q.forEach(r => { if (r.client_id === id) r.action = act; }); LS.set('pending', q);   // not uploaded yet
   enqueueOp('set_checkout_action', { p_client_id: id, p_call: user.call, p_action: act });                              // already uploaded
   setTimeout(flush, 2000);
+  const sc = scans.find(x => x.id === id); if (sc) { if (sc.action === 'returned') closetAdj(sc.name, -1); if (act === 'returned') closetAdj(sc.name, 1); sc.action = act; }
   lastScanAction = act;
   if (lastItem) showBanner(lastItem, 'ok', null, null, false, act);
   beep('ok'); $('scanInput').focus();
@@ -547,6 +554,7 @@ function delScan(name) {
   let k = -1; for (let i = scans.length - 1; i >= 0; i--) if (scans[i].name === name) { k = i; break; }
   if (k < 0) return;
   const s = scans.splice(k, 1)[0];
+  if (s.action === 'checkout') closetAdj(name, 1); else if (s.action === 'returned') closetAdj(name, -1);
   const c = (basket.get(name) || 1) - 1; if (c > 0) basket.set(name, c); else basket.delete(name);
   LS.set('pending', LS.get('pending', []).filter(r => r.client_id !== s.id));   // not uploaded yet: just drop it
   enqueueOp('void_checkout', { p_client_id: s.id, p_call: user.call });          // already uploaded: remove it from the log
