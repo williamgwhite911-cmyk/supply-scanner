@@ -604,14 +604,20 @@ function locBtns(cls) {
   const tails = aircraft.filter(t => BASES.indexOf(t) < 0), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
   return tails.concat(bases, ['CLOSET']).map(t => '<button class="' + cls + '" data-from="' + esc(t) + '">' + esc(AC_NAME[t] || t) + '</button>').join('');
 }
-let kitList = null;
+let kitList = null, kitSets = [], baseAsg = {};
 async function loadKitList() {
   if (kitList || !sb) return;
-  try { const r = await sb.from('kits').select('name,barcode,location').order('name'); kitList = r.data || []; if (mode === 'kit' && !kit && !swap) renderKit(); } catch (e) {}
+  try { const r = await sb.from('kits').select('name,barcode,location,base').order('base').order('name'); kitList = r.data || [];
+    const ks = await sb.from('kit_sets').select('barcode,base,name').order('base'); kitSets = ks.data || [];
+    const ba = await sb.from('base_assignment').select('base,aircraft'); baseAsg = {}; (ba.data || []).forEach(x => baseAsg[x.base] = x.aircraft); if (mode === 'kit' && !kit && !swap) renderKit(); } catch (e) {}
 }
 function kitPickList() {
   if (!kitList || !kitList.length) return '';
-  return '<div style="margin-top:10px;font-weight:800">Or tap a kit:</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
+  const asg = Object.keys(baseAsg).map(b => b.charAt(0) + b.slice(1).toLowerCase() + ' is on ' + (AC_NAME[baseAsg[b]] || baseAsg[b])).join('. ');
+  const sets = kitSets.map(k => '<button data-kit="' + esc(k.barcode) + '" style="min-width:200px;font-weight:800">' + esc(k.name) + '<small style="display:block;font-weight:400">all bags together</small></button>').join('');
+  return (asg ? '<div style="margin-top:10px;color:var(--muted)">' + esc(asg) + '.</div>' : '') +
+    '<div style="margin-top:10px;font-weight:800">Move a whole set:</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' + sets + '</div>' +
+    '<div style="margin-top:10px;font-weight:800">Or one bag:</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
     kitList.map(k => '<button class="light" data-kit="' + esc(k.barcode) + '" style="min-width:150px">' + esc(k.name) + '<small style="display:block;font-weight:400">at ' + esc(AC_NAME[k.location] || k.location) + '</small></button>').join('') + '</div>';
 }
 function renderKit() {
@@ -634,7 +640,7 @@ function renderKit() {
     info.innerHTML = (dest ? '<b>' + esc(dest) + '</b> is picked as the destination. ' : '') + "First tell me WHAT is moving: scan a kit, an asset or the master AIRCRAFT-SWAP barcode, or tap a kit below. Then pick where it is going and confirm." + kitPickList();
     cf.classList.add('hidden'); loadKitList(); return;
   }
-  info.innerHTML = '<b>' + esc(kit.name) + '</b> is at <b>' + esc(AC_NAME[kit.location] || kit.location) + '</b>' +
+  info.innerHTML = '<b>' + esc(kit.name) + '</b> ' + (kit.location === 'MIXED' ? 'is split between places' : 'is at <b>' + esc(AC_NAME[kit.location] || kit.location) + '</b>') +
     (kit.kind === 'asset' ? '. Status: <b>' + esc(STATUS_TXT[kit.status] || kit.status) + '</b><div class="row" style="flex-wrap:wrap;gap:8px;margin:8px 0">' +
       Object.keys(STATUS_TXT).map(k => '<button data-st="' + k + '" class="' + (kit.status === k ? '' : 'light') + '">' + STATUS_TXT[k] + '</button>').join('') + '</div>' : '.') +
     (dest ? '<br>Move to <b>' + esc(dest) + '</b>?' : '<br>Now pick where it is going.');
@@ -658,6 +664,13 @@ async function kitScan(raw) {
   if (code === SWAP_CODE) { startSwap(); return; }
   try {
     swap = null;
+    if (/^SET-/.test(code)) {
+      const rs = await sb.rpc('get_kit_set', { p_barcode: code });
+      const d0 = rs.data && rs.data[0];
+      if (rs.error || !d0) { kit = null; renderKit(); $('kitMsg').innerHTML = '<span class="low">Not found: ' + esc(raw) + '.</span>'; beep('bad'); return; }
+      kit = { kind:'set', id:null, name:d0.name + ' (' + d0.bags + ' bags)', barcode:d0.barcode, location:d0.location, base:d0.base };
+      renderKit(); beep('ok'); return;
+    }
     const isAsset = /^AST/.test(code);
     const r = await sb.rpc(isAsset ? 'get_asset' : 'get_kit', { p_barcode: raw });
     if (r.error || !r.data || !r.data.id) { kit = null; renderKit(); $('kitMsg').innerHTML = '<span class="low">Not found: ' + esc(raw) + '. Use Register a new kit or Register an asset.</span>'; beep('bad'); return; }
@@ -684,7 +697,7 @@ async function kitMove() {
   if (!kit) return;
   $('kitMsg').textContent = 'Saving...';
   try {
-    const r = kit.kind === 'asset' ? await sb.rpc('do_swap', { p_from: kit.location, p_to: selAircraft, p_call: user.call, p_moved: [{ kind:'asset', id: kit.id }], p_left: [] })
+    const r = kit.kind === 'set' ? await sb.rpc('transfer_kit_set', { p_barcode: kit.barcode, p_to: selAircraft, p_call: user.call }) : kit.kind === 'asset' ? await sb.rpc('do_swap', { p_from: kit.location, p_to: selAircraft, p_call: user.call, p_moved: [{ kind:'asset', id: kit.id }], p_left: [] })
                                    : await sb.rpc('transfer_kit', { p_barcode: kit.barcode, p_to: selAircraft, p_call: user.call });
     if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; beep('bad'); return; }
     $('kitInfo').innerHTML = '<div style="font-size:24px;font-weight:800">' + esc(kit.name) + ' MOVED TO ' + esc((AC_NAME[selAircraft] || selAircraft).toUpperCase()) + '</div>';

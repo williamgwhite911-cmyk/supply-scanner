@@ -24,7 +24,7 @@
   let cfg = null; try { cfg = JSON.parse(localStorage.getItem('cfg')); } catch (e) {}
   if (!cfg) { document.getElementById('msg').textContent = 'Open the scan screen once on this device first so it is set up, then come back here.'; return; }
   const sb = window.supabase.createClient(String(cfg.url).trim().replace(/\/+$/, ''), String(cfg.key).trim());
-  const r0 = await sb.from('kits').select('name,barcode').order('name'); const r1 = await sb.from('assets').select('asset_type,serial,barcode').order('asset_type');
+  const rs0 = await sb.from('kit_sets').select('name,barcode').order('name'); const r0 = await sb.from('kits').select('name,barcode').order('name'); r0.data = (rs0.data || []).concat(r0.data || []); const r1 = await sb.from('assets').select('asset_type,serial,barcode').order('asset_type');
   const r = { error: r0.error, data: [{ name:'AIRCRAFT SWAP (master)', barcode:'AIRCRAFT-SWAP' }].concat(r0.data || [], (r1.data || []).map(a => ({ name: a.asset_type + (a.serial ? ' ' + a.serial : ''), barcode: a.barcode }))) };
   if (r.error || !r.data) { document.getElementById('msg').textContent = 'Could not load kits.'; return; }
   if (!r.data.length) { document.getElementById('msg').textContent = 'No kits registered yet.'; return; }
