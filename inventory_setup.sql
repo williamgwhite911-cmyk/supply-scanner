@@ -100,3 +100,23 @@ language sql security definer set search_path = public as $$
   from base b;
 $$;
 grant execute on function public.closet_stock() to anon, authenticated;
+
+-- Items aboard one aircraft/base now: its last count, plus put-ons, minus take-offs since.
+create or replace function public.aircraft_stock(p_loc text)
+returns table(item_name text, on_hand integer)
+language plpgsql security definer set search_path = public as $$
+declare sid uuid; t0 timestamptz := '-infinity';
+begin
+  select session_id, max(counted_at) into sid, t0 from public.inventory_counts
+    where upper(location) = upper(p_loc) group by session_id order by max(counted_at) desc limit 1;
+  if t0 is null then t0 := '-infinity'; end if;
+  return query
+  select n.nm, greatest(0, n.base + n.put - n.off)::int from (
+    select i.name as nm,
+      coalesce((select sum(c.qty) from public.inventory_counts c where c.session_id = sid and c.item_name = i.name), 0)::int as base,
+      (select count(*) from public.checkout_log x where x.item_name = i.name and upper(x.aircraft) = upper(p_loc) and x.action = 'checkout' and x.scanned_at > t0)::int as put,
+      (select count(*) from public.checkout_log x where x.item_name = i.name and upper(x.aircraft) = upper(p_loc) and x.action <> 'checkout' and x.scanned_at > t0)::int as off
+    from public.items i
+  ) n where n.base + n.put + n.off > 0;
+end $$;
+grant execute on function public.aircraft_stock(text) to anon, authenticated;
