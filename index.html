@@ -30,6 +30,7 @@
   .ac.pic { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(trauma-star.jpg) center/cover; color:#fff; min-height:110px; font-size:40px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
   .ac.pic.on { background:linear-gradient(rgba(11,61,107,.12),rgba(11,61,107,.12)), url(trauma-star.jpg) center/cover; border-color:#ffd54a; }
   .ac.base { font-size:24px; letter-spacing:.04em; }
+  .rsel { font-size:18px; padding:8px; border-radius:8px; margin-right:8px; }
   #modeRow .mode { font-size:clamp(15px,2.6vw,24px); padding:20px 8px; min-width:0; white-space:nowrap; overflow:hidden; letter-spacing:-.2px; }
   .ac.mode.off { background:#7a2e0e; color:#fff; }
   #banner { border-radius:14px; padding:16px; margin-bottom:14px; border:2px solid var(--line); background:var(--card); }
@@ -127,6 +128,7 @@
 
     <div class="card">
       <label for="scanInput">Scan each item (one scan per item)</label>
+      <div id="runRow" class="hidden" style="margin-bottom:10px"><div style="font-weight:800;margin-bottom:6px">Reason for these scans (applies to every scan until you change it)</div><div class="row" id="runBtns"></div></div>
       <input type="text" id="scanInput" class="big" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ready to scan">
       <div class="err" id="scanErr"></div>
     </div>
@@ -263,6 +265,7 @@ let basket = new Map();       // item name -> count
 let onboard = new Map(), onboardLoc = null;   // items aboard the selected aircraft/base now
 let closet = new Map();      // item name -> units left in the closet (from the last closet count)
 let lastScanId = null, lastScanAction = null;
+let runReason = 'used';       // reason applied to each REMOVE scan
 const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North', SOUTH:'South' };
 const REASONS = [['used','Used on patient'],['expired_swap','Expired'],['damaged','Damaged'],['returned','Returned'],['missing','Missing']];
 let scans = [];               // one entry per scan: { id, name }
@@ -440,11 +443,11 @@ async function onScan(rawIn) {
   if (sheetItem) {                                   // item-sheet code: no wrapper needed, take-off only
     if (mode === 'inv') { invAdd(sheetItem, null, null, 'unknown', raw); return; }
     if (mode !== 'off') { $('scanErr').textContent = 'Item-sheet codes are for TAKE OFF only.'; beep('bad'); return; }
-    const cid1 = uid(); scans.push({ id: cid1, name: sheetItem.name, action: 'used' }); lastScanId = cid1; lastScanAction = 'used'; onboardAdj(sheetItem.name, -1);
-    enqueue({ client_id: cid1, action:'used', scanned_at:new Date().toISOString(), call_number:user.call, aircraft:selAircraft, item_name:sheetItem.name,
+    const cid1 = uid(); scans.push({ id: cid1, name: sheetItem.name, action: runReason }); lastScanId = cid1; lastScanAction = runReason; onboardAdj(sheetItem.name, -1); if (runReason === 'returned') closetAdj(sheetItem.name, 1);
+    enqueue({ client_id: cid1, action:runReason, scanned_at:new Date().toISOString(), call_number:user.call, aircraft:selAircraft, item_name:sheetItem.name,
               raw_scan:raw, lot:null, expiration_date:null, expiry_status:'unknown', mission_number:$('mission').value.trim() || null });
     basket.set(sheetItem.name, (basket.get(sheetItem.name) || 0) + 1);
-    lastItem = sheetItem; lastRaw = raw; renderBasket(); showBanner(sheetItem, 'ok', null, null, false, 'used');
+    lastItem = sheetItem; lastRaw = raw; renderBasket(); showBanner(sheetItem, 'ok', null, null, false, runReason);
     beep('ok'); return;
   }
   const p = parseGS1(raw);
@@ -455,9 +458,9 @@ async function onScan(rawIn) {
   if (expiry && MONTH_END) { const d = new Date(+expiry.slice(0, 4), +expiry.slice(5, 7), 0); expiry = ymd(d); }   // last day of that month
   const st = statusFor(expiry);
   if (mode === 'inv') { invAdd(item, expiry, p.lot, st, raw); return; }
-  const action = mode === 'on' ? 'checkout' : (st === 'expired' || st === 'expiring_30' ? 'expired_swap' : 'used');
+  const action = mode === 'on' ? 'checkout' : (runReason === 'used' && (st === 'expired' || st === 'expiring_30') ? 'expired_swap' : runReason);
   const cid = uid(); scans.push({ id: cid, name: item.name, action }); lastScanId = cid; lastScanAction = action;
-  closetAdj(item.name, action === 'checkout' ? -1 : 0); onboardAdj(item.name, action === 'checkout' ? 1 : -1);
+  closetAdj(item.name, action === 'checkout' ? -1 : action === 'returned' ? 1 : 0); onboardAdj(item.name, action === 'checkout' ? 1 : -1);
   enqueue({
     client_id: cid,
     action,
@@ -482,7 +485,7 @@ function showBanner(item, st, expiry, lot, askExpiry, action) {
   const where = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : '';
   const warn = { expiring_30:' (EXPIRES WITHIN 1 MONTH)', expiring_60:' (EXPIRES WITHIN 2 MONTHS)', expiring_90:' (EXPIRES WITHIN 3 MONTHS)', expired:' (EXPIRED. Tell the crew)', unknown:' (NO EXPIRATION ON FILE)' }[st] || '';
   const flag = action === 'checkout' ? 'ADDED TO ' + where.toUpperCase() + warn : REASON_TXT[action] || { ok:'OK', expiring_30:'EXPIRES WITHIN 1 MONTH', expiring_60:'EXPIRES WITHIN 2 MONTHS', expiring_90:'EXPIRES WITHIN 3 MONTHS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
-  const picker = (action && action !== 'checkout' && lastScanId) ?
+  const picker = (action && action !== 'checkout' && lastScanId && mode !== 'off') ?
     '<div style="margin-top:10px;font-size:13px">Why is it coming off?</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
     REASONS.map(r => '<button class="' + (r[0] === action ? '' : 'light') + '" data-reason="' + r[0] + '" style="flex:1;min-width:120px">' + r[1] + '</button>').join('') + '</div>' : '';
   const dir = mode === 'off' ? 'COMING OFF' : mode === 'inv' ? 'COUNTING' : 'GOING TO';
@@ -549,7 +552,12 @@ function invFinish() {
   inv = new Map(); renderInv(); $('banner').className = 'hidden'; beep('ok');
 }
 
+function renderRun() {
+  $('runRow').classList.toggle('hidden', mode !== 'off');
+  $('runBtns').innerHTML = REASONS.map(r => '<button class="' + (r[0] === runReason ? '' : 'light') + '" data-r="' + r[0] + '" style="flex:1;min-width:110px">' + r[1] + '</button>').join('');
+}
 function renderMode() {
+  renderRun();
   document.querySelectorAll('#modeRow .mode').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.classList.toggle('off', b.dataset.m === 'off' && mode === 'off'); b.classList.toggle('inv', b.dataset.m === 'inv' && mode === 'inv'); });
   $('acLabel').textContent = mode === 'kit' ? 'Where is the kit going?' : mode === 'on' ? 'Which aircraft or base are these items going to?' : mode === 'off' ? 'Which aircraft or base are these items coming off?' : 'Where are you counting?';
   $('invCard').classList.toggle('hidden', mode !== 'inv'); $('kitCard').classList.toggle('hidden', mode !== 'kit'); $('basketCard').classList.toggle('hidden', mode === 'inv' || mode === 'kit');
@@ -674,18 +682,18 @@ async function kitNew() {
   } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
 }
 function closetAdj(name, d) { if (d && closet.has(name)) closet.set(name, Math.max(0, closet.get(name) + d)); }
-function setReason(act) {
-  const id = lastScanId; if (!id || !user) return;
+function setReason(act, idIn) {
+  const id = idIn || lastScanId; if (!id || !user) return;
   const q = LS.get('pending', []); q.forEach(r => { if (r.client_id === id) r.action = act; }); LS.set('pending', q);   // not uploaded yet
   enqueueOp('set_checkout_action', { p_client_id: id, p_call: user.call, p_action: act });                              // already uploaded
   setTimeout(flush, 2000);
   const sc = scans.find(x => x.id === id); if (sc) { if (sc.action === 'returned') closetAdj(sc.name, -1); if (act === 'returned') closetAdj(sc.name, 1); sc.action = act; }
-  lastScanAction = act;
-  if (lastItem) showBanner(lastItem, 'ok', null, null, false, act);
+  if (id === lastScanId) { lastScanAction = act; if (lastItem && !idIn) showBanner(lastItem, 'ok', null, null, false, act); }
+  if (mode === 'off') renderBasket();
   beep('ok'); $('scanInput').focus();
 }
-function delScan(name) {
-  let k = -1; for (let i = scans.length - 1; i >= 0; i--) if (scans[i].name === name) { k = i; break; }
+function delScan(name, id) {
+  let k = -1; for (let i = scans.length - 1; i >= 0; i--) if (id ? scans[i].id === id : scans[i].name === name) { k = i; break; }
   if (k < 0) return;
   const s = scans.splice(k, 1)[0];
   if (s.action === 'checkout') { closetAdj(name, 1); onboardAdj(name, -1); } else { onboardAdj(name, 1); if (s.action === 'returned') closetAdj(name, -1); }
@@ -696,6 +704,14 @@ function delScan(name) {
   renderBasket(); $('banner').className = 'hidden'; beep('warn'); $('scanInput').focus();
 }
 function renderBasket() {
+  if (mode === 'off') {
+    const list = [...scans].reverse();
+    $('basketCount').textContent = list.length + (list.length === 1 ? ' item' : ' items');
+    $('basket').innerHTML = list.map(sc => '<li data-n="' + esc(sc.name) + '" data-id="' + esc(sc.id) + '"><span style="flex:1">' + esc(sc.name) + '</span><select class="rsel">' +
+      REASONS.map(r => '<option value="' + r[0] + '"' + (r[0] === sc.action ? ' selected' : '') + '>' + r[1] + '</option>').join('') +
+      '</select><button class="light del" title="Remove this scan">&#10005;</button></li>').join('') || '<li style="color:var(--muted)">Nothing scanned yet</li>';
+    return;
+  }
   const rows = [...basket.entries()].reverse();
   const total = rows.reduce((s, r) => s + r[1], 0);
   $('basketCount').textContent = total + (total === 1 ? ' item' : ' items');
@@ -772,7 +788,9 @@ function init() {
     if (b.dataset.a === 'rm') { inv.delete(n); resetIdle(); renderInv(); return; }
     r.qty = Math.max(0, r.qty + (b.dataset.a === '+' ? 1 : -1)); resetIdle(); renderInv();
   };
-  $('basket').onclick = e => { const b = e.target.closest('button'); if (b) { resetIdle(); delScan(b.closest('li').dataset.n); } };
+  $('basket').onclick = e => { const b = e.target.closest('button'); if (b) { resetIdle(); const li = b.closest('li'); delScan(li.dataset.n, li.dataset.id); } };
+  $('basket').onchange = e => { const sel = e.target.closest('select.rsel'); if (sel) { resetIdle(); setReason(sel.value, sel.closest('li').dataset.id); } };
+  $('runBtns').onclick = e => { const r = e.target.dataset && e.target.dataset.r; if (r) { runReason = r; renderRun(); resetIdle(); $('scanInput').focus(); } };
   $('invList').onchange = e => { const n = e.target.closest('li').dataset.n, r = inv.get(n); if (!r) return; r.qty = Math.max(0, parseInt(e.target.value, 10) || 0); resetIdle(); renderInv(); };
   $('banner').onclick = async e => {
     const rb = e.target.closest && e.target.closest('button[data-reason]');
