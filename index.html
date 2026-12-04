@@ -615,10 +615,17 @@ function kitPickList() {
   if (!kitList || !kitList.length) return '';
   const asg = Object.keys(baseAsg).map(b => b.charAt(0) + b.slice(1).toLowerCase() + ' is on ' + (AC_NAME[baseAsg[b]] || baseAsg[b])).join('. ');
   const sets = kitSets.map(k => '<button data-kit="' + esc(k.barcode) + '" style="min-width:200px;font-weight:800">' + esc(k.name) + '<small style="display:block;font-weight:400">all bags together</small></button>').join('');
+  const locs = [...new Set(kitList.map(k => k.location))].sort((a, b) => (a === 'CLOSET') - (b === 'CLOSET') || a.localeCompare(b));
+  const groups = locs.map(l => {
+    const bags = kitList.filter(k => k.location === l);
+    const bases = [...new Set(bags.map(k => k.base).filter(Boolean))].map(b => b.charAt(0) + b.slice(1).toLowerCase()).join(' and ');
+    return '<div style="margin-top:12px;padding:10px;border:2px solid var(--line);border-radius:12px"><div style="font-weight:800;font-size:20px">On ' + esc(AC_NAME[l] || l) + (bases ? ' <span style="font-weight:400;color:var(--muted)">(' + esc(bases) + ' bags)</span>' : '') + '</div>' +
+      '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
+      bags.map(k => '<button class="' + (kitSel.has(k.barcode) ? '' : 'light') + '" data-bag="' + esc(k.barcode) + '" style="min-width:150px">' + (kitSel.has(k.barcode) ? '&#10003; ' : '') + esc(k.name) + '</button>').join('') + '</div></div>';
+  }).join('');
   return (asg ? '<div style="margin-top:10px;color:var(--muted)">' + esc(asg) + '.</div>' : '') +
     '<div style="margin-top:10px;font-weight:800">Move a whole set:</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' + sets + '</div>' +
-    '<div style="margin-top:10px;font-weight:800">Or tap the bags that are moving (tap again to unselect), then pick where they go:</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
-    kitList.map(k => '<button class="' + (kitSel.has(k.barcode) ? '' : 'light') + '" data-bag="' + esc(k.barcode) + '" style="min-width:150px">' + (kitSel.has(k.barcode) ? '&#10003; ' : '') + esc(k.name) + '<small style="display:block;font-weight:400">at ' + esc(AC_NAME[k.location] || k.location) + '</small></button>').join('') + '</div>';
+    '<div style="margin-top:12px;font-weight:800">Or tap the bags that are moving (tap again to unselect), then pick where they go. Bags are grouped by where they are now:</div>' + groups;
 }
 function renderKit() {
   const dest = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : null;
