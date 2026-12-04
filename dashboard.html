@@ -97,7 +97,10 @@
 
   <div class="card"><h2>Recent activity</h2>
     <div class="scroll"><table id="recent"></table></div></div>
-    <div class="card"><h2>Kits (bags and equipment sets)</h2><div class="scroll"><table id="kitTbl"></table></div><h2 style="margin-top:14px">Recent kit moves</h2><div class="scroll"><table id="kitMoves"></table></div><p class="muted" style="font-size:13px">Move a kit with MOVE A KIT on the scan screen. <a href="kits.html">Print kit labels</a>.</p></div>
+    <div class="card"><h2>Kits (bags and equipment sets)</h2><div class="scroll"><table id="kitTbl"></table></div><h2 style="margin-top:14px">Equipment readiness (assets per aircraft)</h2><div class="scroll"><table id="astSum"></table></div>
+    <h2 style="margin-top:14px">Assets (ventilators, pumps, Lucas, monitors, blood warmer)</h2><div class="scroll"><table id="astTbl"></table></div>
+    <h2 style="margin-top:14px">Recent aircraft swaps</h2><div class="scroll"><table id="swapTbl"></table></div>
+    <h2 style="margin-top:14px">Recent kit moves</h2><div class="scroll"><table id="kitMoves"></table></div><p class="muted" style="font-size:13px">Move a kit with MOVE A KIT on the scan screen. <a href="kits.html">Print kit labels</a>.</p></div>
   <p class="muted" style="font-size:13px">"On board" starts from the latest inventory count for that aircraft, then adds added items and subtracts removed items since. With no count yet it is put on minus used minus swapped for the time range chosen. A skipped take-off scan reads high until the next count.</p>
 </section>
 </main>
@@ -110,7 +113,7 @@ const LS = { get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse
 const cleanUrl = u => { try { return new URL(String(u).trim()).origin; } catch (e) { return String(u).trim().replace(/\/+$/, ''); } };
 const LABEL = { checkout:'Added', used:'Used on patient', expired_swap:'Expired', damaged:'Damaged', returned:'Returned', missing:'Missing' };
 
-let CLOSETNOW = new Map(), KITS = [], KMOVES = [];
+let CLOSETNOW = new Map(), KITS = [], KMOVES = [], ASSETS = [], ASSETMIN = [], SWAPS = [];
 let sb = null, LOG = [], ITEMS = [], STAFF = {}, COUNTS = [];
 
 function view(v) { ['Cfg','Login','Dash'].forEach(n => $('v' + n).classList.toggle('hidden', n !== v)); $('out').classList.toggle('hidden', v !== 'Dash'); }
@@ -165,6 +168,7 @@ async function load() {
     try { COUNTS = await fetchAll('inventory_counts', 'counted_at,session_id,location,item_name,qty,earliest_expiration,expired_count,soon_count', 'counted_at'); } catch (e) { COUNTS = []; }
     try { const cs = await sb.rpc('closet_stock'); CLOSETNOW = (!cs.error && cs.data) ? new Map(cs.data.map(r => [r.item_name, +r.on_hand])) : new Map(); } catch (e) { CLOSETNOW = new Map(); }
     try { const k = await sb.from('kits').select('name,barcode,location,updated_at').order('name'); KITS = k.data || []; const m = await sb.from('kit_transfers').select('kit_name,from_loc,to_loc,call_number,moved_at').order('moved_at', { ascending:false }).limit(30); KMOVES = m.data || []; } catch (e) { KITS = []; KMOVES = []; }
+    try { const a = await sb.from('assets').select('asset_type,serial,barcode,location,status,updated_at').order('asset_type'); ASSETS = a.data || []; const mn = await sb.from('asset_minimums').select('asset_type,location,min_qty'); ASSETMIN = mn.data || []; const sw = await sb.from('swaps').select('from_loc,to_loc,call_number,moved_at,moved,left_behind').order('moved_at', { ascending:false }).limit(20); SWAPS = sw.data || []; } catch (e) { ASSETS = []; ASSETMIN = []; SWAPS = []; }
     LOG = log; ITEMS = items; STAFF = {}; staff.forEach(s => STAFF[s.call_number] = s.name);
     const sel = $('acSel'), cur = sel.value;
     sel.innerHTML = '<option value="">All aircraft</option>' + ac.map(a => '<option>' + esc(a.tail) + '</option>').join('');
@@ -254,6 +258,13 @@ function render() {
 
   $('kitTbl').innerHTML = KITS.length ? '<tr><th>Kit</th><th>Where it is</th><th>Code</th><th>Last moved</th></tr>' + KITS.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + esc(k.location) + '</td><td>' + esc(k.barcode) + '</td><td>' + new Date(k.updated_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td></tr>').join('') : '<tr><td class="muted">No kits registered yet</td></tr>';
   $('kitMoves').innerHTML = KMOVES.length ? '<tr><th>When</th><th>Kit</th><th>From</th><th>To</th><th>Who</th></tr>' + KMOVES.map(m => '<tr><td>' + new Date(m.moved_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(m.kit_name) + '</td><td>' + esc(m.from_loc) + '</td><td>' + esc(m.to_loc) + '</td><td>' + esc(STAFF[m.call_number] || m.call_number) + '</td></tr>').join('') : '<tr><td class="muted">No kit moves yet</td></tr>';
+  const aTypes = [...new Set(ASSETS.map(a => a.asset_type).concat(ASSETMIN.map(m => m.asset_type)))].sort();
+  const aLocs = [...new Set(ASSETS.map(a => a.location).concat(ASSETMIN.map(m => m.location)))].sort();
+  $('astSum').innerHTML = aTypes.length ? '<tr><th>Asset</th>' + aLocs.map(l => '<th class="n">' + esc(l) + '</th>').join('') + '</tr>' + aTypes.map(t => '<tr><td>' + esc(t) + '</td>' + aLocs.map(l => {
+      const have = ASSETS.filter(a => a.asset_type === t && a.location === l && a.status === 'operational').length, mn = ASSETMIN.find(m => m.asset_type === t && m.location === l);
+      return '<td class="n">' + have + (mn ? ' / ' + mn.min_qty + (have < mn.min_qty ? ' <span class="tag t-expired_swap">SHORT</span>' : '') : '') + '</td>'; }).join('') + '</tr>').join('') : '<tr><td class="muted">No assets registered yet</td></tr>';
+  $('astTbl').innerHTML = ASSETS.length ? '<tr><th>Asset</th><th>Where</th><th>Status</th><th>Code</th><th>Updated</th></tr>' + ASSETS.map(a => '<tr><td>' + esc(a.asset_type + (a.serial ? ' ' + a.serial : '')) + '</td><td>' + esc(a.location) + '</td><td>' + (a.status === 'operational' ? 'Operational' : '<span class="tag t-expired_swap">' + esc(a.status.replace('_', ' ')) + '</span>') + '</td><td>' + esc(a.barcode) + '</td><td>' + new Date(a.updated_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td></tr>').join('') : '<tr><td class="muted">None yet</td></tr>';
+  $('swapTbl').innerHTML = SWAPS.length ? '<tr><th>When</th><th>From</th><th>To</th><th>Who</th><th>Moved</th><th>Left behind</th></tr>' + SWAPS.map(w => '<tr><td>' + new Date(w.moved_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(w.from_loc) + '</td><td>' + esc(w.to_loc) + '</td><td>' + esc(STAFF[w.call_number] || w.call_number) + '</td><td>' + (w.moved || []).length + '</td><td>' + ((w.left_behind || []).length ? '<span class="tag t-expired_swap">' + esc(w.left_behind.join(', ')) + '</span>' : '') + '</td></tr>').join('') : '<tr><td class="muted">No swaps yet</td></tr>';
   // recent
   $('recent').innerHTML = '<tr><th>When</th><th>Aircraft</th><th>Item</th><th>What</th><th>Expires</th><th>Who</th></tr>' +
     rows.slice(0, 40).map(r => '<tr><td>' + new Date(r.scanned_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(r.aircraft) + '</td><td>' + esc(r.item_name) +

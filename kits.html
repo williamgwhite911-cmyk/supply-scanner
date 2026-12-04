@@ -11,7 +11,7 @@
   @media print { .noprint { display:none; } body { margin:6mm; } }
 </style></head><body>
 <h1 class="noprint">Kit labels</h1>
-<p class="note noprint">Print this page and stick one label on the outside of each bag or equipment set. Register kits first with MOVE A KIT, Register a new kit, on the scan screen. <button onclick="window.print()">Print</button></p>
+<p class="note noprint">Print this page and stick one label on the outside of each bag or equipment set. The first label is the master AIRCRAFT SWAP barcode for the North Hangar supply room (laminate it). Register kits and assets first with MOVE A KIT on the scan screen. <button onclick="window.print()">Print</button></p>
 <div id="msg" class="note"></div><div class="grid" id="grid"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.100.0/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
@@ -20,7 +20,8 @@
   let cfg = null; try { cfg = JSON.parse(localStorage.getItem('cfg')); } catch (e) {}
   if (!cfg) { document.getElementById('msg').textContent = 'Open the scan screen once on this device first so it is set up, then come back here.'; return; }
   const sb = window.supabase.createClient(String(cfg.url).trim().replace(/\/+$/, ''), String(cfg.key).trim());
-  const r = await sb.from('kits').select('name,barcode').order('name');
+  const r0 = await sb.from('kits').select('name,barcode').order('name'); const r1 = await sb.from('assets').select('asset_type,serial,barcode').order('asset_type');
+  const r = { error: r0.error, data: [{ name:'AIRCRAFT SWAP (master)', barcode:'AIRCRAFT-SWAP' }].concat(r0.data || [], (r1.data || []).map(a => ({ name: a.asset_type + (a.serial ? ' ' + a.serial : ''), barcode: a.barcode }))) };
   if (r.error || !r.data) { document.getElementById('msg').textContent = 'Could not load kits.'; return; }
   if (!r.data.length) { document.getElementById('msg').textContent = 'No kits registered yet.'; return; }
   const g = document.getElementById('grid');

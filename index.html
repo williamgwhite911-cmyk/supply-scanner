@@ -135,7 +135,7 @@
     <div class="card hidden" id="kitCard">
       <b>Move a kit (bag or equipment set)</b>
       <div id="kitInfo" style="margin-top:8px;font-size:18px">Scan the kit's barcode, pick where it is going above, then confirm.</div>
-      <div class="row" style="margin-top:10px;gap:8px"><button id="kitConfirm" class="hidden" style="flex:2;font-size:20px;padding:16px">CONFIRM MOVE</button><button class="light" id="kitNew" style="flex:1">Register a new kit</button></div>
+      <div class="row" style="margin-top:10px;gap:8px"><button id="kitConfirm" class="hidden" style="flex:2;font-size:20px;padding:16px">CONFIRM MOVE</button><button class="light" id="kitNew" style="flex:1">Register a new kit</button><button class="light" id="assetNew" style="flex:1">Register an asset</button></div>
       <div id="kitMsg" style="margin-top:8px"></div>
     </div>
     <div class="card hidden" id="invCard">
@@ -557,32 +557,106 @@ async function fetchOnboard(loc) {
   try { const r = await sb.rpc('aircraft_stock', { p_loc: loc }); if (!r.error && r.data && selAircraft === loc) { onboard = new Map(r.data.map(x => [x.item_name, +x.on_hand])); onboardLoc = loc; } } catch (e) {}
 }
 function onboardAdj(name, d) { if (onboardLoc && onboardLoc === selAircraft) onboard.set(name, Math.max(0, (onboard.get(name) || 0) + d)); }
-let kit = null;
+let kit = null;          // a single kit or asset that was scanned: { kind, id, name, barcode, location, status }
+let swap = null;         // master swap in progress: { from, list:[{kind,id,label,status,moved}] }
+const SWAP_CODE = 'AIRCRAFT-SWAP';
+const STATUS_TXT = { operational:'Operational', out_of_service:'Out of service', missing:'Missing' };
+function locBtns(cls) {
+  const BASES = ['NORTH','SOUTH'];
+  const tails = aircraft.filter(t => BASES.indexOf(t) < 0), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
+  return tails.concat(bases, ['CLOSET']).map(t => '<button class="' + cls + '" data-from="' + esc(t) + '">' + esc(AC_NAME[t] || t) + '</button>').join('');
+}
 function renderKit() {
   const dest = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : null;
-  if (!kit) { $('kitInfo').innerHTML = "Scan the kit's barcode, pick where it is going above, then confirm."; $('kitConfirm').classList.add('hidden'); return; }
-  $('kitInfo').innerHTML = '<b>' + esc(kit.name) + '</b> is at <b>' + esc(AC_NAME[kit.location] || kit.location) + '</b>.' +
+  const info = $('kitInfo'), cf = $('kitConfirm');
+  if (swap) {
+    if (!swap.from) { info.innerHTML = '<b>Aircraft swap.</b> Where is the equipment coming FROM?<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px">' + locBtns('light') + '</div>'; cf.classList.add('hidden'); return; }
+    const rows = swap.list.map((x, i) => '<li style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1">' + esc(x.label) +
+      (x.kind === 'asset' && x.status !== 'operational' ? ' <span class="low">(' + esc(STATUS_TXT[x.status] || x.status) + ')</span>' : '') + '</span>' +
+      '<button data-sw="' + i + '" class="' + (x.moved ? '' : 'light') + '" style="min-width:130px">Transferred</button>' +
+      '<button data-sw="' + i + '" data-no="1" class="' + (x.moved ? 'light' : '') + '" style="min-width:150px;' + (x.moved ? '' : 'background:#b00020;border-color:#b00020') + '">Not transferred</button></li>').join('');
+    info.innerHTML = '<b>Swap from ' + esc(AC_NAME[swap.from] || swap.from) + '</b>' + (dest ? ' to <b>' + esc(dest) + '</b>' : '. Now pick where it is going above.') +
+      (swap.list.length ? '<ul style="list-style:none;margin:8px 0 0;padding:0">' + rows + '</ul>' : '<div class="low" style="margin-top:8px">Nothing is registered at that location.</div>');
+    cf.textContent = 'CONFIRM: I physically moved everything marked Transferred';
+    cf.classList.toggle('hidden', !(dest && swap.list.length && selAircraft !== swap.from));
+    return;
+  }
+  cf.textContent = 'CONFIRM MOVE';
+  if (!kit) { info.innerHTML = "Scan a kit, an asset, or the master AIRCRAFT-SWAP barcode. Then pick where it is going above and confirm."; cf.classList.add('hidden'); return; }
+  info.innerHTML = '<b>' + esc(kit.name) + '</b> is at <b>' + esc(AC_NAME[kit.location] || kit.location) + '</b>' +
+    (kit.kind === 'asset' ? '. Status: <b>' + esc(STATUS_TXT[kit.status] || kit.status) + '</b><div class="row" style="flex-wrap:wrap;gap:8px;margin:8px 0">' +
+      Object.keys(STATUS_TXT).map(k => '<button data-st="' + k + '" class="' + (kit.status === k ? '' : 'light') + '">' + STATUS_TXT[k] + '</button>').join('') + '</div>' : '.') +
     (dest ? '<br>Move to <b>' + esc(dest) + '</b>?' : '<br>Now pick where it is going.');
-  $('kitConfirm').classList.toggle('hidden', !(dest && selAircraft !== kit.location));
-  if (dest && selAircraft === kit.location) $('kitInfo').innerHTML += '<br><span class="low">That is where it already is.</span>';
+  cf.classList.toggle('hidden', !(dest && selAircraft !== kit.location));
+  if (dest && selAircraft === kit.location) info.innerHTML += '<br><span class="low">That is where it already is.</span>';
+}
+async function startSwap() {
+  swap = { from: null, list: [] }; kit = null; $('kitMsg').textContent = ''; renderKit(); beep('ok');
+}
+async function pickFrom(loc) {
+  try {
+    const r = await sb.rpc('swap_list', { p_from: loc });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
+    swap.from = loc; swap.list = (r.data || []).map(x => ({ kind: x.kind, id: x.id, label: x.label, status: x.status, moved: true }));
+    renderKit();
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Swaps need the internet.</span>'; }
 }
 async function kitScan(raw) {
   $('kitMsg').textContent = '';
+  const code = raw.trim().toUpperCase();
+  if (code === SWAP_CODE) { startSwap(); return; }
   try {
-    const r = await sb.rpc('get_kit', { p_barcode: raw });
-    if (r.error || !r.data || !r.data.id) { kit = null; renderKit(); $('kitMsg').innerHTML = '<span class="low">Kit not found: ' + esc(raw) + '. Use Register a new kit.</span>'; beep('bad'); return; }
-    kit = r.data; renderKit(); beep('ok');
-  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Kit moves need the internet.</span>'; beep('bad'); }
+    swap = null;
+    const isAsset = /^AST/.test(code);
+    const r = await sb.rpc(isAsset ? 'get_asset' : 'get_kit', { p_barcode: raw });
+    if (r.error || !r.data || !r.data.id) { kit = null; renderKit(); $('kitMsg').innerHTML = '<span class="low">Not found: ' + esc(raw) + '. Use Register a new kit or Register an asset.</span>'; beep('bad'); return; }
+    const d = r.data;
+    kit = isAsset ? { kind:'asset', id:d.id, name:d.asset_type + (d.serial ? ' ' + d.serial : ' ' + d.barcode), barcode:d.barcode, location:d.location, status:d.status }
+                  : { kind:'kit', id:d.id, name:d.name, barcode:d.barcode, location:d.location };
+    renderKit(); beep('ok');
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Moves need the internet.</span>'; beep('bad'); }
 }
 async function kitMove() {
-  if (!kit || !selAircraft || !user) return;
+  if (!selAircraft || !user) return;
+  if (swap && swap.from) {
+    const moved = swap.list.filter(x => x.moved).map(x => ({ kind: x.kind, id: x.id })), left = swap.list.filter(x => !x.moved).map(x => ({ label: x.label }));
+    $('kitMsg').textContent = 'Saving...';
+    try {
+      const r = await sb.rpc('do_swap', { p_from: swap.from, p_to: selAircraft, p_call: user.call, p_moved: moved, p_left: left });
+      if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; beep('bad'); return; }
+      $('kitInfo').innerHTML = '<div style="font-size:22px;font-weight:800">SWAP SAVED: ' + moved.length + ' moved to ' + esc((AC_NAME[selAircraft] || selAircraft).toUpperCase()) + '</div>' +
+        (left.length ? '<div class="low" style="margin-top:6px">Left behind: ' + left.map(l => esc(l.label)).join(', ') + '</div>' : '');
+      $('kitMsg').textContent = ''; $('kitConfirm').classList.add('hidden'); swap = null; beep('ok');
+    } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Nothing was moved.</span>'; beep('bad'); }
+    return;
+  }
+  if (!kit) return;
   $('kitMsg').textContent = 'Saving...';
   try {
-    const r = await sb.rpc('transfer_kit', { p_barcode: kit.barcode, p_to: selAircraft, p_call: user.call });
+    const r = kit.kind === 'asset' ? await sb.rpc('do_swap', { p_from: kit.location, p_to: selAircraft, p_call: user.call, p_moved: [{ kind:'asset', id: kit.id }], p_left: [] })
+                                   : await sb.rpc('transfer_kit', { p_barcode: kit.barcode, p_to: selAircraft, p_call: user.call });
     if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; beep('bad'); return; }
-    $('kitInfo').innerHTML = '<div style="font-size:24px;font-weight:800">' + esc(r.data.name) + ' MOVED TO ' + esc((AC_NAME[r.data.location] || r.data.location).toUpperCase()) + '</div>';
+    $('kitInfo').innerHTML = '<div style="font-size:24px;font-weight:800">' + esc(kit.name) + ' MOVED TO ' + esc((AC_NAME[selAircraft] || selAircraft).toUpperCase()) + '</div>';
     $('kitMsg').textContent = ''; $('kitConfirm').classList.add('hidden'); kit = null; beep('ok');
   } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Nothing was moved.</span>'; beep('bad'); }
+}
+async function assetNew() {
+  const type = (window.prompt('Type of asset (for example: Sapphire pump, Hamilton ventilator, Lucas device, Monitor, Blood warmer):') || '').trim(); if (!type) return;
+  const serial = (window.prompt('Serial or asset number (leave blank if none):') || '').trim();
+  try {
+    const r = await sb.rpc('register_asset', { p_type: type, p_serial: serial, p_call: user.call, p_loc: selAircraft || 'CLOSET' });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
+    const d = r.data; kit = { kind:'asset', id:d.id, name:d.asset_type + (d.serial ? ' ' + d.serial : ' ' + d.barcode), barcode:d.barcode, location:d.location, status:d.status };
+    renderKit(); $('kitMsg').innerHTML = 'Registered at ' + esc(AC_NAME[d.location] || d.location) + '. Its barcode is <b>' + esc(d.barcode) + '</b>. Print labels on the Kits page.';
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
+}
+async function assetStatus(st) {
+  if (!kit || kit.kind !== 'asset') return;
+  try {
+    const r = await sb.rpc('set_asset_status', { p_barcode: kit.barcode, p_status: st, p_call: user.call });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
+    kit.status = r.data.status; renderKit(); beep('ok');
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
 }
 async function kitNew() {
   const name = (window.prompt('Name of the new kit (for example: Medication bag):') || '').trim(); if (!name) return;
@@ -671,13 +745,19 @@ function init() {
   burstSubmit($('scanInput'), onScan);
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
-  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; kit = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
+  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
   $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { selAircraft = t; fetchOnboard(t); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
   $('learnCancel').onclick = closeLearn;
   $('invHand').onclick = () => { resetIdle(); openInvPick(); };
-  $('kitConfirm').onclick = () => { resetIdle(); kitMove(); }; $('kitNew').onclick = () => { resetIdle(); kitNew(); };
+  $('kitConfirm').onclick = () => { resetIdle(); kitMove(); }; $('kitNew').onclick = () => { resetIdle(); kitNew(); }; $('assetNew').onclick = () => { resetIdle(); assetNew(); };
+  $('kitInfo').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; resetIdle();
+    if (b.dataset.from) { pickFrom(b.dataset.from); return; }
+    if (b.dataset.sw != null && swap) { swap.list[+b.dataset.sw].moved = !b.dataset.no; renderKit(); return; }
+    if (b.dataset.st) assetStatus(b.dataset.st);
+  };
   $('invFinish').onclick = () => { resetIdle(); invFinish(); };
   $('invClear').onclick = () => { inv = new Map(); renderInv(); $('invDone').textContent = ''; };
   $('invList').onclick = e => {
