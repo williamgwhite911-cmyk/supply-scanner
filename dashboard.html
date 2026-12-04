@@ -97,7 +97,7 @@
 
   <div class="card"><h2>Recent activity</h2>
     <div class="scroll"><table id="recent"></table></div></div>
-  <p class="muted" style="font-size:13px">"On board" starts from the latest inventory count for that aircraft, then adds put-ons and subtracts used and swapped items since. With no count yet it is put on minus used minus swapped for the time range chosen. A skipped take-off scan reads high until the next count.</p>
+  <p class="muted" style="font-size:13px">"On board" starts from the latest inventory count for that aircraft, then adds issued items and subtracts items taken off since. With no count yet it is put on minus used minus swapped for the time range chosen. A skipped take-off scan reads high until the next count.</p>
 </section>
 </main>
 
@@ -107,7 +107,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 const LS = { get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
 const cleanUrl = u => { try { return new URL(String(u).trim()).origin; } catch (e) { return String(u).trim().replace(/\/+$/, ''); } };
-const LABEL = { checkout:'Put on', used:'Used on patient', expired_swap:'Expired', damaged:'Damaged', returned:'Returned' };
+const LABEL = { checkout:'Issued', used:'Used on patient', expired_swap:'Expired', damaged:'Damaged', returned:'Returned' };
 
 let CLOSETNOW = new Map();
 let sb = null, LOG = [], ITEMS = [], STAFF = {}, COUNTS = [];
@@ -207,7 +207,7 @@ function render() {
     } else r.forEach(x => net.set(x.item_name, (net.get(x.item_name) || 0) + (x.action === 'checkout' ? 1 : -1)));
     const board = [...net.entries()].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]);
     return '<div class="card"><h2>' + (t === 'NORTH' || t === 'SOUTH' ? '' : '<img class="acimg" src="trauma-star.jpg" alt="">') + esc(t) + (t === 'NORTH' || t === 'SOUTH' ? ' base bags' : '') + '</h2><div class="tiles">' +
-      '<div class="tile on"><b>' + on + '</b><span>Put on</span></div>' +
+      '<div class="tile on"><b>' + on + '</b><span>Issued</span></div>' +
       '<div class="tile used"><b>' + used + '</b><span>Used</span></div>' +
       '<div class="tile swap"><b>' + swap + '</b><span>Expired</span></div>' +
       '<div class="tile"><b>' + dmg + '</b><span>Damaged</span></div>' +

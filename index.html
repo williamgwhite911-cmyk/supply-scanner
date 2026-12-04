@@ -112,7 +112,7 @@
   <section id="screenScan" class="hidden">
     <div class="card">
       <div class="row" id="modeRow" style="margin-bottom:12px">
-        <button class="ac mode on" data-m="on">PUT ON</button>
+        <button class="ac mode on" data-m="on">ISSUE</button>
         <button class="ac mode" data-m="off">TAKE OFF</button>
         <button class="ac mode" data-m="inv">INVENTORY</button>
       </div>
@@ -470,7 +470,7 @@ function showBanner(item, st, expiry, lot, askExpiry, action) {
   const REASON_TXT = { used:'LOGGED: USED ON PATIENT', expired_swap:'LOGGED: EXPIRED', damaged:'LOGGED: DAMAGED', returned:'LOGGED: RETURNED' };
   const where = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : '';
   const warn = { expiring_30:' (EXPIRES WITHIN 30 DAYS)', expired:' (EXPIRED. Tell the crew)', unknown:' (NO EXPIRATION ON FILE)' }[st] || '';
-  const flag = action === 'checkout' ? 'ADDED TO ' + where.toUpperCase() + warn : REASON_TXT[action] || { ok:'OK', expiring_30:'EXPIRES WITHIN 30 DAYS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
+  const flag = action === 'checkout' ? 'ISSUED TO ' + where.toUpperCase() + warn : REASON_TXT[action] || { ok:'OK', expiring_30:'EXPIRES WITHIN 30 DAYS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
   const picker = (action && action !== 'checkout' && lastScanId) ?
     '<div style="margin-top:10px;font-size:13px">Why is it coming off?</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
     REASONS.map(r => '<button class="' + (r[0] === action ? '' : 'light') + '" data-reason="' + r[0] + '" style="flex:1;min-width:120px">' + r[1] + '</button>').join('') + '</div>' : '';
@@ -538,7 +538,7 @@ function renderMode() {
   $('invCard').classList.toggle('hidden', mode !== 'inv'); $('basketCard').classList.toggle('hidden', mode === 'inv');
   if (mode !== 'inv' && selAircraft === 'CLOSET') selAircraft = null;
   renderAircraft(); renderInv();
-  $('basketTitle').textContent = mode === 'on' ? 'Put on this aircraft' : 'Taken off this aircraft';
+  $('basketTitle').textContent = mode === 'on' ? 'Issued to this aircraft' : 'Taken off this aircraft';
 }
 
 async function fetchOnboard(loc) {
