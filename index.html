@@ -394,7 +394,9 @@ function beep(kind) {
 
 /* ---------- Sign in ---------- */
 async function doSignIn(codeRaw) {
-  const code = String(codeRaw || '').trim().toUpperCase();
+  const code = String(codeRaw || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '')
+    .replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x6F0))
+    .replace(/\s+/g, '').toUpperCase();
   $('signErr').textContent = '';
   if (!code) return;
   if (!sb) { $('signErr').textContent = 'Not connected yet.'; return; }
