@@ -68,12 +68,12 @@ grant execute on function public.void_checkout(text, text) to anon, authenticate
 
 -- Take-off reasons: used / expired_swap / damaged / returned, changeable after the scan.
 alter table public.checkout_log drop constraint if exists checkout_log_action_check;
-alter table public.checkout_log add constraint checkout_log_action_check check (action = any (array['checkout','used','expired_swap','damaged','returned']));
+alter table public.checkout_log add constraint checkout_log_action_check check (action = any (array['checkout','used','expired_swap','damaged','returned','missing']));
 create or replace function public.set_checkout_action(p_client_id text, p_call text, p_action text)
 returns integer language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
-  if p_action not in ('used','expired_swap','damaged','returned') then return 0; end if;
+  if p_action not in ('used','expired_swap','damaged','returned','missing') then return 0; end if;
   update public.checkout_log set action = p_action
   where client_id = p_client_id and call_number = p_call and action <> 'checkout' and scanned_at > now() - interval '24 hours';
   get diagnostics n = row_count;

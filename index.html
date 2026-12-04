@@ -112,8 +112,8 @@
   <section id="screenScan" class="hidden">
     <div class="card">
       <div class="row" id="modeRow" style="margin-bottom:12px">
-        <button class="ac mode on" data-m="on">ISSUE</button>
-        <button class="ac mode" data-m="off">TAKE OFF</button>
+        <button class="ac mode on" data-m="on">ADD ITEMS</button>
+        <button class="ac mode" data-m="off">REMOVE ITEMS</button>
         <button class="ac mode" data-m="inv">INVENTORY</button>
       </div>
       <label id="acLabel">Which aircraft are these items going to?</label>
@@ -256,7 +256,7 @@ let onboard = new Map(), onboardLoc = null;   // items aboard the selected aircr
 let closet = new Map();      // item name -> units left in the closet (from the last closet count)
 let lastScanId = null, lastScanAction = null;
 const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North', SOUTH:'South' };
-const REASONS = [['used','Used on patient'],['expired_swap','Expired'],['damaged','Damaged'],['returned','Returned']];
+const REASONS = [['used','Used on patient'],['expired_swap','Expired'],['damaged','Damaged'],['returned','Returned'],['missing','Missing']];
 let scans = [];               // one entry per scan: { id, name }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 let lastItem = null;
@@ -467,10 +467,10 @@ async function onScan(rawIn) {
 
 function showBanner(item, st, expiry, lot, askExpiry, action) {
   const b = $('banner');
-  const REASON_TXT = { used:'LOGGED: USED ON PATIENT', expired_swap:'LOGGED: EXPIRED', damaged:'LOGGED: DAMAGED', returned:'LOGGED: RETURNED' };
+  const REASON_TXT = { used:'LOGGED: USED ON PATIENT', expired_swap:'LOGGED: EXPIRED', damaged:'LOGGED: DAMAGED', returned:'LOGGED: RETURNED', missing:'LOGGED: MISSING' };
   const where = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : '';
   const warn = { expiring_30:' (EXPIRES WITHIN 30 DAYS)', expired:' (EXPIRED. Tell the crew)', unknown:' (NO EXPIRATION ON FILE)' }[st] || '';
-  const flag = action === 'checkout' ? 'ISSUED TO ' + where.toUpperCase() + warn : REASON_TXT[action] || { ok:'OK', expiring_30:'EXPIRES WITHIN 30 DAYS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
+  const flag = action === 'checkout' ? 'ADDED TO ' + where.toUpperCase() + warn : REASON_TXT[action] || { ok:'OK', expiring_30:'EXPIRES WITHIN 30 DAYS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
   const picker = (action && action !== 'checkout' && lastScanId) ?
     '<div style="margin-top:10px;font-size:13px">Why is it coming off?</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
     REASONS.map(r => '<button class="' + (r[0] === action ? '' : 'light') + '" data-reason="' + r[0] + '" style="flex:1;min-width:120px">' + r[1] + '</button>').join('') + '</div>' : '';
@@ -538,7 +538,7 @@ function renderMode() {
   $('invCard').classList.toggle('hidden', mode !== 'inv'); $('basketCard').classList.toggle('hidden', mode === 'inv');
   if (mode !== 'inv' && selAircraft === 'CLOSET') selAircraft = null;
   renderAircraft(); renderInv();
-  $('basketTitle').textContent = mode === 'on' ? 'Issued to this aircraft' : 'Taken off this aircraft';
+  $('basketTitle').textContent = mode === 'on' ? 'Added to this aircraft' : 'Removed from this aircraft';
 }
 
 async function fetchOnboard(loc) {
