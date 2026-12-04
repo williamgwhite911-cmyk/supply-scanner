@@ -95,6 +95,11 @@
   <div class="card"><h2>Expiring soon on the shelf (closet records)</h2>
     <div class="scroll"><table id="expTbl"></table></div></div>
 
+  <div class="card"><h2>Recall search by lot number</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="lotQ" placeholder="Type or paste a lot number (partial is fine)" style="flex:1;min-width:220px" autocomplete="off"><button id="lotGo">Search</button></div>
+    <div id="lotSum" class="muted" style="margin:8px 0"></div>
+    <div class="scroll"><table id="lotTbl"></table></div>
+    <p class="muted" style="font-size:13px">Searches every scan ever logged, not just the date range above. Closet counts do not record lot numbers, so stock that was only counted, never scanned onto an aircraft, will not appear here.</p></div>
   <div class="card"><h2>Recent activity</h2>
     <div class="scroll"><table id="recent"></table></div></div>
     <div class="card"><h2>Kits (bags and equipment sets)</h2><div class="scroll"><table id="kitTbl"></table></div><h2 style="margin-top:14px">Equipment readiness (assets per aircraft)</h2><div class="scroll"><table id="astSum"></table></div>
@@ -174,7 +179,7 @@ async function load() {
     sel.innerHTML = '<option value="">All aircraft</option>' + ac.map(a => '<option>' + esc(a.tail) + '</option>').join('');
     sel.value = cur;
     $('dashErr').textContent = '';
-    render();
+    render(); if ($('lotQ').value) lotSearch();
   } catch (e) { $('dashErr').textContent = 'Could not load: ' + (e.message || e) + '. If this says permission denied, run the dashboard SQL first.'; }
 }
 
@@ -270,6 +275,21 @@ function render() {
     rows.slice(0, 40).map(r => '<tr><td>' + new Date(r.scanned_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(r.aircraft) + '</td><td>' + esc(r.item_name) +
       '</td><td><span class="tag t-' + esc(r.action) + '">' + esc(LABEL[r.action] || r.action) + '</span></td><td>' + esc(r.expiration_date || '') + '</td><td>' + esc(STAFF[r.call_number] || r.call_number) + '</td></tr>').join('');
 }
+
+function lotSearch() {
+  const q = $('lotQ').value.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\s]/g, '').toUpperCase();
+  if (!q) { $('lotSum').textContent = ''; $('lotTbl').innerHTML = ''; return; }
+  const hits = LOG.filter(r => r.lot && String(r.lot).toUpperCase().replace(/\s/g, '').includes(q)).sort((a, b) => a.scanned_at < b.scanned_at ? 1 : -1);
+  if (!hits.length) { $('lotSum').textContent = 'No scans found with lot "' + q + '".'; $('lotTbl').innerHTML = ''; return; }
+  const added = hits.filter(r => r.action === 'checkout'), by = {};
+  added.forEach(r => by[r.aircraft] = (by[r.aircraft] || 0) + 1);
+  const lots = [...new Set(hits.map(r => r.lot))], items = [...new Set(hits.map(r => r.item_name))];
+  $('lotSum').innerHTML = '<b>' + hits.length + '</b> scans &middot; lot' + (lots.length > 1 ? 's' : '') + ' ' + esc(lots.join(', ')) + ' &middot; ' + esc(items.join(', ')) +
+    '<br>Put on: ' + (Object.keys(by).length ? Object.entries(by).map(([k, v]) => esc(k) + ' ' + v).join(', ') : 'none recorded');
+  $('lotTbl').innerHTML = '<tr><th>When</th><th>Where</th><th>Item</th><th>Lot</th><th>What</th><th>Expires</th><th>Who</th></tr>' + hits.slice(0, 200).map(r => '<tr><td>' + new Date(r.scanned_at).toLocaleString([], { month:'short', day:'numeric', year:'2-digit', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(r.aircraft) + '</td><td>' + esc(r.item_name) + '</td><td>' + esc(r.lot) + '</td><td><span class="tag t-' + esc(r.action) + '">' + esc(LABEL[r.action] || r.action) + '</span></td><td>' + esc(r.expiration_date || '') + '</td><td>' + esc(STAFF[r.call_number] || r.call_number) + '</td></tr>').join('');
+}
+$('lotGo').onclick = lotSearch;
+$('lotQ').addEventListener('keydown', e => { if (e.key === 'Enter') lotSearch(); });
 
 start();
 </script>
