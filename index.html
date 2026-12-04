@@ -114,6 +114,7 @@
       <div class="row" id="modeRow" style="margin-bottom:12px">
         <button class="ac mode on" data-m="on">ADD ITEMS</button>
         <button class="ac mode" data-m="off">REMOVE ITEMS</button>
+        <button class="ac mode" data-m="kit">MOVE A KIT</button>
         <button class="ac mode" data-m="inv">INVENTORY</button>
       </div>
       <label id="acLabel">Which aircraft are these items going to?</label>
@@ -131,6 +132,12 @@
 
     <div id="banner" class="hidden"></div>
 
+    <div class="card hidden" id="kitCard">
+      <b>Move a kit (bag or equipment set)</b>
+      <div id="kitInfo" style="margin-top:8px;font-size:18px">Scan the kit's barcode, pick where it is going above, then confirm.</div>
+      <div class="row" style="margin-top:10px;gap:8px"><button id="kitConfirm" class="hidden" style="flex:2;font-size:20px;padding:16px">CONFIRM MOVE</button><button class="light" id="kitNew" style="flex:1">Register a new kit</button></div>
+      <div id="kitMsg" style="margin-top:8px"></div>
+    </div>
     <div class="card hidden" id="invCard">
       <div class="row" style="justify-content:space-between;align-items:center">
         <b>Counted here</b><span id="invCount" class="pill">0 items</span>
@@ -316,7 +323,7 @@ let loadErr = '';
 function renderAircraft() {
   const BASES = ['NORTH', 'SOUTH'];
   const tails = aircraft.filter(t => BASES.indexOf(t) < 0), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
-  const locs = tails.concat(bases, mode === 'inv' ? ['CLOSET'] : []);
+  const locs = tails.concat(bases, mode === 'inv' || mode === 'kit' ? ['CLOSET'] : []);
   $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base') + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('');
 }
 
@@ -423,6 +430,7 @@ async function onScan(rawIn) {
   if (/^H\d{1,3}$/i.test(raw)) {                    // someone scanned a badge: switch person
     signOut(); doSignIn(raw); return;
   }
+  if (mode === 'kit') { kitScan(raw); return; }
   if (!selAircraft) { $('scanErr').textContent = 'Pick the aircraft first.'; beep('bad'); return; }
 
   const sheetItem = sheetIdx.get(raw.toUpperCase());
@@ -534,10 +542,10 @@ function invFinish() {
 
 function renderMode() {
   document.querySelectorAll('#modeRow .mode').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.classList.toggle('off', b.dataset.m === 'off' && mode === 'off'); b.classList.toggle('inv', b.dataset.m === 'inv' && mode === 'inv'); });
-  $('acLabel').textContent = mode === 'on' ? 'Which aircraft or base are these items going to?' : mode === 'off' ? 'Which aircraft or base are these items coming off?' : 'Where are you counting?';
-  $('invCard').classList.toggle('hidden', mode !== 'inv'); $('basketCard').classList.toggle('hidden', mode === 'inv');
-  if (mode !== 'inv' && selAircraft === 'CLOSET') selAircraft = null;
-  renderAircraft(); renderInv();
+  $('acLabel').textContent = mode === 'kit' ? 'Where is the kit going?' : mode === 'on' ? 'Which aircraft or base are these items going to?' : mode === 'off' ? 'Which aircraft or base are these items coming off?' : 'Where are you counting?';
+  $('invCard').classList.toggle('hidden', mode !== 'inv'); $('kitCard').classList.toggle('hidden', mode !== 'kit'); $('basketCard').classList.toggle('hidden', mode === 'inv' || mode === 'kit');
+  if (mode !== 'inv' && mode !== 'kit' && selAircraft === 'CLOSET') selAircraft = null;
+  renderAircraft(); renderInv(); renderKit();
   $('basketTitle').textContent = mode === 'on' ? 'Added to this aircraft' : 'Removed from this aircraft';
 }
 
@@ -547,6 +555,41 @@ async function fetchOnboard(loc) {
   try { const r = await sb.rpc('aircraft_stock', { p_loc: loc }); if (!r.error && r.data && selAircraft === loc) { onboard = new Map(r.data.map(x => [x.item_name, +x.on_hand])); onboardLoc = loc; } } catch (e) {}
 }
 function onboardAdj(name, d) { if (onboardLoc && onboardLoc === selAircraft) onboard.set(name, Math.max(0, (onboard.get(name) || 0) + d)); }
+let kit = null;
+function renderKit() {
+  const dest = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : null;
+  if (!kit) { $('kitInfo').innerHTML = "Scan the kit's barcode, pick where it is going above, then confirm."; $('kitConfirm').classList.add('hidden'); return; }
+  $('kitInfo').innerHTML = '<b>' + esc(kit.name) + '</b> is at <b>' + esc(AC_NAME[kit.location] || kit.location) + '</b>.' +
+    (dest ? '<br>Move to <b>' + esc(dest) + '</b>?' : '<br>Now pick where it is going.');
+  $('kitConfirm').classList.toggle('hidden', !(dest && selAircraft !== kit.location));
+  if (dest && selAircraft === kit.location) $('kitInfo').innerHTML += '<br><span class="low">That is where it already is.</span>';
+}
+async function kitScan(raw) {
+  $('kitMsg').textContent = '';
+  try {
+    const r = await sb.rpc('get_kit', { p_barcode: raw });
+    if (r.error || !r.data || !r.data.id) { kit = null; renderKit(); $('kitMsg').innerHTML = '<span class="low">Kit not found: ' + esc(raw) + '. Use Register a new kit.</span>'; beep('bad'); return; }
+    kit = r.data; renderKit(); beep('ok');
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Kit moves need the internet.</span>'; beep('bad'); }
+}
+async function kitMove() {
+  if (!kit || !selAircraft || !user) return;
+  $('kitMsg').textContent = 'Saving...';
+  try {
+    const r = await sb.rpc('transfer_kit', { p_barcode: kit.barcode, p_to: selAircraft, p_call: user.call });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; beep('bad'); return; }
+    $('kitInfo').innerHTML = '<div style="font-size:24px;font-weight:800">' + esc(r.data.name) + ' MOVED TO ' + esc((AC_NAME[r.data.location] || r.data.location).toUpperCase()) + '</div>';
+    $('kitMsg').textContent = ''; $('kitConfirm').classList.add('hidden'); kit = null; beep('ok');
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Nothing was moved.</span>'; beep('bad'); }
+}
+async function kitNew() {
+  const name = (window.prompt('Name of the new kit (for example: Medication bag):') || '').trim(); if (!name) return;
+  try {
+    const r = await sb.rpc('register_kit', { p_name: name, p_call: user.call, p_loc: selAircraft || 'CLOSET' });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
+    kit = r.data; renderKit(); $('kitMsg').innerHTML = 'Registered. Its barcode is <b>' + esc(r.data.barcode) + '</b>. Print labels on the Kits page.';
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
+}
 function closetAdj(name, d) { if (d && closet.has(name)) closet.set(name, Math.max(0, closet.get(name) + d)); }
 function setReason(act) {
   const id = lastScanId; if (!id || !user) return;
@@ -626,12 +669,13 @@ function init() {
   burstSubmit($('scanInput'), onScan);
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
-  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
-  $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { selAircraft = t; fetchOnboard(t); renderAircraft(); resetIdle(); $('scanInput').focus(); } };
+  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; kit = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
+  $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { selAircraft = t; fetchOnboard(t); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
   $('learnCancel').onclick = closeLearn;
   $('invHand').onclick = () => { resetIdle(); openInvPick(); };
+  $('kitConfirm').onclick = () => { resetIdle(); kitMove(); }; $('kitNew').onclick = () => { resetIdle(); kitNew(); };
   $('invFinish').onclick = () => { resetIdle(); invFinish(); };
   $('invClear').onclick = () => { inv = new Map(); renderInv(); $('invDone').textContent = ''; };
   $('invList').onclick = e => {

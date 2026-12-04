@@ -97,6 +97,7 @@
 
   <div class="card"><h2>Recent activity</h2>
     <div class="scroll"><table id="recent"></table></div></div>
+    <div class="card"><h2>Kits (bags and equipment sets)</h2><div class="scroll"><table id="kitTbl"></table></div><h2 style="margin-top:14px">Recent kit moves</h2><div class="scroll"><table id="kitMoves"></table></div><p class="muted" style="font-size:13px">Move a kit with MOVE A KIT on the scan screen. <a href="kits.html">Print kit labels</a>.</p></div>
   <p class="muted" style="font-size:13px">"On board" starts from the latest inventory count for that aircraft, then adds added items and subtracts removed items since. With no count yet it is put on minus used minus swapped for the time range chosen. A skipped take-off scan reads high until the next count.</p>
 </section>
 </main>
@@ -109,7 +110,7 @@ const LS = { get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse
 const cleanUrl = u => { try { return new URL(String(u).trim()).origin; } catch (e) { return String(u).trim().replace(/\/+$/, ''); } };
 const LABEL = { checkout:'Added', used:'Used on patient', expired_swap:'Expired', damaged:'Damaged', returned:'Returned', missing:'Missing' };
 
-let CLOSETNOW = new Map();
+let CLOSETNOW = new Map(), KITS = [], KMOVES = [];
 let sb = null, LOG = [], ITEMS = [], STAFF = {}, COUNTS = [];
 
 function view(v) { ['Cfg','Login','Dash'].forEach(n => $('v' + n).classList.toggle('hidden', n !== v)); $('out').classList.toggle('hidden', v !== 'Dash'); }
@@ -163,6 +164,7 @@ async function load() {
     ]);
     try { COUNTS = await fetchAll('inventory_counts', 'counted_at,session_id,location,item_name,qty,earliest_expiration,expired_count,soon_count', 'counted_at'); } catch (e) { COUNTS = []; }
     try { const cs = await sb.rpc('closet_stock'); CLOSETNOW = (!cs.error && cs.data) ? new Map(cs.data.map(r => [r.item_name, +r.on_hand])) : new Map(); } catch (e) { CLOSETNOW = new Map(); }
+    try { const k = await sb.from('kits').select('name,barcode,location,updated_at').order('name'); KITS = k.data || []; const m = await sb.from('kit_transfers').select('kit_name,from_loc,to_loc,call_number,moved_at').order('moved_at', { ascending:false }).limit(30); KMOVES = m.data || []; } catch (e) { KITS = []; KMOVES = []; }
     LOG = log; ITEMS = items; STAFF = {}; staff.forEach(s => STAFF[s.call_number] = s.name);
     const sel = $('acSel'), cur = sel.value;
     sel.innerHTML = '<option value="">All aircraft</option>' + ac.map(a => '<option>' + esc(a.tail) + '</option>').join('');
@@ -250,6 +252,8 @@ function render() {
     '<tr><td>' + esc(i.name) + '</td><td>' + esc(i.sub_container || '') + '</td><td>' + esc(i.earliest_expiration) + (i.earliest_expiration < today ? ' <span class="tag t-expired_swap">EXPIRED</span>' : '') + '</td></tr>').join('')
     : '<tr><td class="muted">Nothing expiring in the next 60 days</td></tr>';
 
+  $('kitTbl').innerHTML = KITS.length ? '<tr><th>Kit</th><th>Where it is</th><th>Code</th><th>Last moved</th></tr>' + KITS.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + esc(k.location) + '</td><td>' + esc(k.barcode) + '</td><td>' + new Date(k.updated_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td></tr>').join('') : '<tr><td class="muted">No kits registered yet</td></tr>';
+  $('kitMoves').innerHTML = KMOVES.length ? '<tr><th>When</th><th>Kit</th><th>From</th><th>To</th><th>Who</th></tr>' + KMOVES.map(m => '<tr><td>' + new Date(m.moved_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(m.kit_name) + '</td><td>' + esc(m.from_loc) + '</td><td>' + esc(m.to_loc) + '</td><td>' + esc(STAFF[m.call_number] || m.call_number) + '</td></tr>').join('') : '<tr><td class="muted">No kit moves yet</td></tr>';
   // recent
   $('recent').innerHTML = '<tr><th>When</th><th>Aircraft</th><th>Item</th><th>What</th><th>Expires</th><th>Who</th></tr>' +
     rows.slice(0, 40).map(r => '<tr><td>' + new Date(r.scanned_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(r.aircraft) + '</td><td>' + esc(r.item_name) +

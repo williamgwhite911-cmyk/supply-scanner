@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit labels</title>
+<style>
+  body { font-family:-apple-system,system-ui,sans-serif; margin:20px; color:#14202b; }
+  .grid { display:flex; flex-wrap:wrap; gap:14px; }
+  .lbl { border:2px solid #0b3d6b; border-radius:8px; padding:10px 14px; text-align:center; width:260px; page-break-inside:avoid; }
+  .lbl b { display:block; font-size:20px; margin-bottom:4px; }
+  .lbl svg { width:100%; height:auto; }
+  .note { color:#5d6b78; font-size:14px; margin-bottom:14px; }
+  @media print { .noprint { display:none; } body { margin:6mm; } }
+</style></head><body>
+<h1 class="noprint">Kit labels</h1>
+<p class="note noprint">Print this page and stick one label on the outside of each bag or equipment set. Register kits first with MOVE A KIT, Register a new kit, on the scan screen. <button onclick="window.print()">Print</button></p>
+<div id="msg" class="note"></div><div class="grid" id="grid"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.100.0/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script>
+(async () => {
+  let cfg = null; try { cfg = JSON.parse(localStorage.getItem('cfg')); } catch (e) {}
+  if (!cfg) { document.getElementById('msg').textContent = 'Open the scan screen once on this device first so it is set up, then come back here.'; return; }
+  const sb = window.supabase.createClient(String(cfg.url).trim().replace(/\/+$/, ''), String(cfg.key).trim());
+  const r = await sb.from('kits').select('name,barcode').order('name');
+  if (r.error || !r.data) { document.getElementById('msg').textContent = 'Could not load kits.'; return; }
+  if (!r.data.length) { document.getElementById('msg').textContent = 'No kits registered yet.'; return; }
+  const g = document.getElementById('grid');
+  r.data.forEach(k => {
+    const d = document.createElement('div'); d.className = 'lbl';
+    d.innerHTML = '<b></b><svg></svg>'; d.querySelector('b').textContent = k.name;
+    g.appendChild(d); JsBarcode(d.querySelector('svg'), k.barcode, { format:'CODE128', displayValue:true, height:70, margin:4 });
+  });
+})();
+</script></body></html>

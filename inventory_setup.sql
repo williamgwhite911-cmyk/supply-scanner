@@ -120,3 +120,7 @@ begin
   ) n where n.base + n.put + n.off > 0;
 end $$;
 grant execute on function public.aircraft_stock(text) to anon, authenticated;
+
+-- Kits (bags, balloon pump straps, equipment sets): one barcode each, moved between locations, never deleted.
+-- Tables kits and kit_transfers; functions register_kit(name, call, loc), get_kit(barcode), transfer_kit(barcode, to, call).
+-- RLS: read-only for the app; writes only through the functions. See the project's Supabase migration history for full SQL.
