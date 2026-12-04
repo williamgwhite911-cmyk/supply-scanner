@@ -270,6 +270,7 @@ let user = null;              // { call, name, verified }
 let selAircraft = null;
 let mode = 'on';   // 'on' = put on aircraft, 'off' = take off aircraft
 let basket = new Map();       // item name -> count
+let acPar = new Map();   // item name -> par for the selected aircraft
 let onboard = new Map(), onboardLoc = null;   // items aboard the selected aircraft/base now
 let closet = new Map();      // item name -> units left in the closet (from the last closet count)
 let lastScanId = null, lastScanAction = null;
@@ -505,7 +506,7 @@ function showBanner(item, st, expiry, lot, askExpiry, action) {
     '<div class="name">' + esc(item.name) + '</div>' +
     (selAircraft ? '<div class="goesto"><span>' + dir + '</span> ' + esc(selAircraft) + '</div>' : '') +
     (expiry ? '<div class="exp">Expires ' + esc(expiry) + '</div>' : '') +
-    (action && action !== null && onboardLoc && onboardLoc === selAircraft && mode !== 'inv' ? '<div style="font-size:20px;font-weight:800;margin-top:8px">' + esc(where) + ' now has ' + (onboard.get(item.name) || 0) + ' of this item</div>' : '') +
+    (action && action !== null && onboardLoc && onboardLoc === selAircraft && mode !== 'inv' ? '<div style="font-size:20px;font-weight:800;margin-top:8px">' + esc(where) + ' now has ' + (onboard.get(item.name) || 0) + ' of this item</div>' + parBar(item.name) : '') +
     ((action === 'checkout' || action === 'returned') && closet.has(item.name) ? '<div style="font-size:22px;font-weight:800;margin-top:8px">' + closet.get(item.name) + ' left in the closet</div>' : '') + picker +
     '<div class="meta">' + esc(item.sub_container || '') + (lot ? ' &middot; lot ' + esc(lot) : '') + '</div>' +
     (lastRaw ? '<div class="meta" style="margin-top:6px;font-size:12px;word-break:break-all">scan: ' + esc(lastRaw) + '</div>' : '') +
@@ -532,7 +533,7 @@ function renderInv() {
     const low = it.par_level != null && it.par_level !== '' && r.qty < +it.par_level;
     return '<li data-n="' + esc(n) + '"><div class="nm">' + esc(n) + '<small>' + (it.par_level != null && it.par_level !== '' ? 'par ' + esc(it.par_level) : '') +
       (r.exp ? ' &middot; earliest exp ' + esc(r.exp) : '') + (r.expired ? ' &middot; <span class="low">' + r.expired + ' expired</span>' : '') +
-      (r.soon ? ' &middot; ' + r.soon + ' within 30 days' : '') + (low ? ' &middot; <span class="low">below par</span>' : '') + (onboardLoc && onboardLoc === selAircraft ? ' &middot; system expects ' + (onboard.get(n) || 0) : '') + '</small></div>' +
+      (r.soon ? ' &middot; ' + r.soon + ' within 30 days' : '') + (low ? ' &middot; <span class="low">below par</span>' : '') + (onboardLoc && onboardLoc === selAircraft ? ' &middot; system expects ' + (onboard.get(n) || 0) + (acPar.has(n) ? ' of ' + acPar.get(n) : '') : '') + '</small></div>' +
       '<button class="light stp" data-a="-">&minus;</button><input class="qty" type="number" inputmode="numeric" min="0" value="' + r.qty + '"><button class="light stp" data-a="+">+</button><button class="light del" data-a="rm" title="Remove item">&#10005;</button></li>';
   }).join('') || ('<li style="color:var(--muted)">Scan items, or tap Count by hand. This is a fresh count: it starts empty and shows what you scan now.</li>' + expectedList());
 }
@@ -581,9 +582,17 @@ function renderMode() {
 }
 
 async function fetchOnboard(loc) {
-  onboard = new Map(); onboardLoc = null;
+  onboard = new Map(); onboardLoc = null; acPar = new Map();
   if (!sb || !loc || loc === 'CLOSET') return;
+  try { const pr = await sb.from('aircraft_par').select('item_name,par').eq('location', loc); if (!pr.error && pr.data && selAircraft === loc) acPar = new Map(pr.data.map(x => [x.item_name, +x.par])); } catch (e) {}
   try { const r = await sb.rpc('aircraft_stock', { p_loc: loc }); if (!r.error && r.data && selAircraft === loc) { onboard = new Map(r.data.map(x => [x.item_name, +x.on_hand])); onboardLoc = loc; } } catch (e) {}
+}
+function parBar(name) {
+  if (!(onboardLoc && onboardLoc === selAircraft) || !acPar.has(name)) return '';
+  const par = acPar.get(name), have = onboard.get(name) || 0, pct = par ? Math.min(100, Math.round(have / par * 100)) : 0;
+  const col = have >= par ? '#1b7f3b' : have >= Math.ceil(par / 2) ? '#c98a00' : '#b3261e';
+  return '<div style="margin-top:8px"><div style="font-size:20px;font-weight:800">' + have + ' of ' + par + (have < par ? ' (' + (par - have) + ' short)' : ' (full)') + '</div>' +
+    '<div style="height:18px;background:#e3e8ec;border-radius:9px;overflow:hidden;margin-top:4px"><div style="height:100%;width:' + pct + '%;background:' + col + '"></div></div></div>';
 }
 function onboardAdj(name, d) { if (onboardLoc && onboardLoc === selAircraft) onboard.set(name, Math.max(0, (onboard.get(name) || 0) + d)); }
 let kit = null;          // a single kit or asset that was scanned: { kind, id, name, barcode, location, status }
