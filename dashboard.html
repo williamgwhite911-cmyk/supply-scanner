@@ -87,6 +87,13 @@
 
   <div class="grid" id="acCards"></div>
 
+  <div class="card"><h2>Medication bags: stock on record</h2>
+    <div class="tiles" id="bagTiles"></div>
+    <div id="expChart"></div>
+    <div class="filters" style="margin-top:10px"><div><label for="bagSel">Bag / location</label><select id="bagSel"><option value="">All locations</option></select></div></div>
+    <div class="scroll"><table id="bagTbl"></table></div>
+    <p class="muted" style="font-size:13px">From the batch records (drug, lot, expiration, vials). Scanning keeps it current. Expiration is the end of the month printed on the vial.</p></div>
+
   <div class="grid">
     <div class="card"><h2>Most used on patients</h2><div id="topUsed"></div></div>
     <div class="card"><h2>Most swapped for expiry</h2><div id="topSwap"></div></div>
@@ -151,7 +158,7 @@ $('go').onclick = async () => {
 $('pw').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
 $('out').onclick = async () => { await sb.auth.signOut(); start(); };
 $('refresh').onclick = load;
-$('range').onchange = render; $('acSel').onchange = render;
+$('bagSel').onchange = renderBags; $('range').onchange = render; $('acSel').onchange = render;
 
 async function fetchAll(table, cols, order) {
   const out = []; const step = 1000;
@@ -180,12 +187,13 @@ async function load() {
     try { const ba = await sb.from('base_assignment').select('base,aircraft'); BASEASG = ba.data || []; } catch (e) { BASEASG = []; }
     try { const k = await sb.from('kits').select('name,barcode,location,updated_at').order('name'); KITS = k.data || []; const m = await sb.from('kit_transfers').select('kit_name,from_loc,to_loc,call_number,moved_at').order('moved_at', { ascending:false }).limit(30); KMOVES = m.data || []; } catch (e) { KITS = []; KMOVES = []; }
     try { const a = await sb.from('assets').select('asset_type,serial,barcode,location,status,updated_at').order('asset_type'); ASSETS = a.data || []; const mn = await sb.from('asset_minimums').select('asset_type,location,min_qty'); ASSETMIN = mn.data || []; const sw = await sb.from('swaps').select('from_loc,to_loc,call_number,moved_at,moved,left_behind').order('moved_at', { ascending:false }).limit(20); SWAPS = sw.data || []; } catch (e) { ASSETS = []; ASSETMIN = []; SWAPS = []; }
+    try { BATCHES = (await fetchAll('batches', 'item_name,manufacturer,lot,expiration,qty,location,status')).filter(b => b.status === 'active'); } catch (e) { BATCHES = []; }
     LOG = log; ITEMS = items; STAFF = {}; staff.forEach(s => STAFF[s.call_number] = s.name);
     const sel = $('acSel'), cur = sel.value;
     sel.innerHTML = '<option value="">All aircraft</option>' + ac.map(a => '<option>' + esc(a.tail) + '</option>').join('');
     sel.value = cur;
     $('dashErr').textContent = '';
-    render(); if ($('lotQ').value) lotSearch();
+    render(); renderBags(); if ($('lotQ').value) lotSearch();
   } catch (e) { $('dashErr').textContent = 'Could not load: ' + (e.message || e) + '. If this says permission denied, run the dashboard SQL first.'; }
 }
 
@@ -201,6 +209,49 @@ function latestCount(loc) {
   const at = rows.reduce((m, c) => c.counted_at > m ? c.counted_at : m, '');
   const mine = rows.filter(c => c.counted_at.slice(0, 19) === at.slice(0, 19) || c.session_id === rows.find(r => r.counted_at === at).session_id);
   const map = new Map(); mine.forEach(c => map.set(c.item_name, c)); return { at, map };
+}
+
+
+function colChart(cols, n1, n2) {
+  const W = 640, H = 220, L = 34, B = 34, T = 12, w = W - L - 8, h = H - B - T;
+  const max = Math.max(1, ...cols.map(c => c.parts.reduce((a, p) => a + p.v, 0)));
+  const step = Math.max(1, Math.ceil(max / 4)), top = step * 4;
+  const bw = Math.min(34, w / cols.length * .7), gap = w / cols.length;
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const y = T + h - (i * step / top) * h; g += '<line x1="' + L + '" x2="' + (W - 8) + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="var(--muted)">' + (i * step) + '</text>'; }
+  cols.forEach((c, i) => {
+    const x = L + i * gap + (gap - bw) / 2; let y = T + h;
+    c.parts.forEach(p => { if (!p.v) return; const ph = p.v / top * h; y -= ph; g += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + ph + '" fill="' + p.c + '" rx="2"><title>' + esc(c.label) + ': ' + p.v + '</title></rect>'; });
+    g += '<text x="' + (x + bw / 2) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="' + (cols.length > 12 ? 9 : 11) + '" fill="var(--muted)">' + esc(c.label) + '</text>';
+  });
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto" role="img">' + g + '</svg>';
+}
+let BATCHES = [];
+function bstat(exp) {
+  if (!exp) return ['none', 'No date'];
+  const d = (new Date(exp + 'T23:59:59') - Date.now()) / 864e5;
+  return d < 0 ? ['bad', 'EXPIRED'] : d <= 30 ? ['bad', '30 days'] : d <= 60 ? ['warn', '60 days'] : d <= 90 ? ['warn', '90 days'] : ['ok', 'OK'];
+}
+function renderBags() {
+  const sel = $('bagSel'), cur = sel.value;
+  const locs = [...new Set(BATCHES.map(b => b.location))].sort();
+  sel.innerHTML = '<option value="">All locations</option>' + locs.map(l => '<option>' + esc(l) + '</option>').join(''); sel.value = cur;
+  const all = BATCHES, rows = cur ? all.filter(b => b.location === cur) : all;
+  const vials = r => r.reduce((a, b) => a + b.qty, 0);
+  const cnt = k => vials(rows.filter(b => bstat(b.expiration)[1] === k));
+  const exp = cnt('EXPIRED'), soon = cnt('30 days') + cnt('60 days') + cnt('90 days');
+  $('bagTiles').innerHTML = '<div class="tile on"><b>' + rows.length + '</b><span>batches</span></div><div class="tile used"><b>' + vials(rows) + '</b><span>units on record</span></div><div class="tile swap"><b>' + exp + '</b><span>expired</span></div><div class="tile"><b style="color:var(--warn)">' + soon + '</b><span>expire within 90 days</span></div>';
+  // expiring by month chart: expired + next 18 months
+  const now = new Date(), cols = [{ label: 'Expired', parts: [{ v: exp, c: 'var(--swap)' }] }];
+  for (let i = 0; i < 18; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1), key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    const v = vials(rows.filter(b => b.expiration && b.expiration.slice(0, 7) === key && bstat(b.expiration)[1] !== 'EXPIRED'));
+    cols.push({ label: d.toLocaleString('en', { month: 'short' }) + ' ' + String(d.getFullYear()).slice(2), parts: [{ v, c: i < 3 ? 'var(--warn)' : 'var(--used)' }] });
+  }
+  $('expChart').innerHTML = '<div class="muted" style="font-size:13px">Units expiring by month</div>' + colChart(cols);
+  const order = { bad: 0, warn: 1, none: 2, ok: 3 };
+  const sorted = rows.slice().sort((a, b) => (order[bstat(a.expiration)[0]] - order[bstat(b.expiration)[0]]) || (a.expiration || '').localeCompare(b.expiration || '') || a.item_name.localeCompare(b.item_name));
+  $('bagTbl').innerHTML = '<tr><th>Where</th><th>Item</th><th>Lot</th><th>Expires</th><th class="n">Qty</th><th>Status</th></tr>' + (sorted.map(b => { const st = bstat(b.expiration); return '<tr><td>' + esc(b.location) + '</td><td>' + esc(b.item_name) + '</td><td>' + esc(b.lot || '') + '</td><td>' + esc(b.expiration || '') + '</td><td class="n">' + b.qty + '</td><td><span class="tag" style="' + (st[0] === 'bad' ? 'background:var(--badbg);color:var(--swap)' : st[0] === 'warn' ? 'background:var(--warnbg);color:var(--warn)' : 'background:var(--bg);color:var(--used)') + '">' + st[1] + '</span></td></tr>'; }).join('') || '<tr><td class="muted">No batches yet</td></tr>');
 }
 
 function render() {
@@ -246,10 +297,7 @@ function render() {
   rows.forEach(r => { const k = r.scanned_at.slice(0, 10); const o = d.get(k) || { on: 0, off: 0 }; if (r.action === 'checkout') o.on++; else o.off++; d.set(k, o); });
   const dr = [...d.entries()].sort().slice(-14);
   const dmax = Math.max(1, ...dr.map(e => e[1].on + e[1].off));
-  $('daily').innerHTML = dr.length ? dr.map(([k, o]) => '<div class="bar"><div class="lbl" style="flex-basis:90px">' + k.slice(5) + '</div><div class="trk" style="display:flex">' +
-    '<div class="fill" style="width:' + (o.on / dmax * 100) + '%;background:var(--on);border-radius:0"></div>' +
-    '<div class="fill" style="width:' + (o.off / dmax * 100) + '%;background:var(--used);border-radius:0"></div></div><div class="num" style="flex-basis:70px">' + o.on + ' on / ' + o.off + ' off</div></div>').join('')
-    : '<div class="muted">Nothing yet</div>';
+  $('daily').innerHTML = dr.length ? colChart(dr.map(([k, o]) => ({ label: k.slice(5), parts: [{ v: o.on, c: 'var(--on)' }, { v: o.off, c: 'var(--used)' }] })), 'Added to aircraft', 'Removed / used') : '<div class="muted">Nothing yet</div>';
 
   const cc = latestCount('CLOSET');
   if (!cc) $('belowPar').innerHTML = '<div class="muted">No closet count yet. Use INVENTORY on the scan screen and choose CLOSET.</div>';
