@@ -343,7 +343,7 @@ function renderAircraft() {
   const BASES = ['NORTH', 'SOUTH'];
   const tails = aircraft.filter(t => BASES.indexOf(t) < 0), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
   const locs = tails.concat(bases, mode === 'inv' || mode === 'kit' ? ['CLOSET'] : []);
-  $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base' + (t === 'NORTH' ? ' north' : t === 'SOUTH' ? ' south' : '')) + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + (BASES.indexOf(t) >= 0 ? '<img src="med-bag.svg" alt="" style="height:34px;vertical-align:middle;margin-right:10px">' : '') + esc(t) + '</button>').join('');
+  $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base' + (t === 'NORTH' ? ' north' : t === 'SOUTH' ? ' south' : '')) + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + (BASES.indexOf(t) >= 0 ? '<img src="' + (t === 'SOUTH' ? 'south-logo.png' : 'med-bag.svg') + '" alt="" style="height:' + (t === 'SOUTH' ? '84' : '34') + 'px;vertical-align:middle;margin-right:10px">' : '') + esc(t) + '</button>').join('');
 }
 
 /* ---------- Upload queue (offline support) ---------- */
