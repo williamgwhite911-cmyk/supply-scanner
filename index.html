@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
@@ -305,7 +306,7 @@ function status() {
     '<span>' + (online ? '<span class="pill ok">Online</span>' : '<span class="pill warn">Offline: scans are saved on this device</span>') + '</span>' +
     '<span>' + (pend ? '<span class="pill warn">' + pend + ' waiting to upload</span> ' : '') +
     (rej ? '<span class="pill bad">' + rej + ' rejected</span>' : '') + '</span>' +
-    '<span>' + items.length + ' items loaded <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
+    '<span>' + items.length + ' items loaded &middot; version 2026-12-06 b <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
     (loadErr ? '<div style="flex-basis:100%;color:var(--bad)">' + esc(loadErr) + '</div>' : '');
   const rl = $('reloadLink'); if (rl) rl.onclick = e => { e.preventDefault(); loadData(); };
   const rs = $('resetLink'); if (rs) rs.onclick = e => { e.preventDefault(); try { localStorage.removeItem('cfg'); } catch (x) {} location.reload(); };
@@ -343,7 +344,7 @@ function renderAircraft() {
   const BASES = ['NORTH', 'SOUTH'];
   const tails = aircraft.filter(t => BASES.indexOf(t) < 0), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
   const locs = tails.concat(bases, mode === 'inv' || mode === 'kit' ? ['CLOSET'] : []);
-  $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base' + (t === 'NORTH' ? ' north' : t === 'SOUTH' ? ' south' : '')) + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + (BASES.indexOf(t) >= 0 ? '<img src="' + (t === 'SOUTH' ? 'south-logo.png' : 'north-logo.png') + '" alt="" style="height:' + '84' + 'px;vertical-align:middle;margin-right:10px">' : '') + esc(t) + '</button>').join('');
+  $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base' + (t === 'NORTH' ? ' north' : t === 'SOUTH' ? ' south' : '')) + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + (BASES.indexOf(t) >= 0 ? '<img src="' + (t === 'SOUTH' ? 'south-logo.png?v=b' : 'north-logo.png?v=b') + '" alt="" style="height:' + '84' + 'px;vertical-align:middle;margin-right:10px">' : '') + esc(t) + '</button>').join('');
 }
 
 /* ---------- Upload queue (offline support) ---------- */
