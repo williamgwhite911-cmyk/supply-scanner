@@ -179,6 +179,7 @@
   <div class="sheet">
     <b id="modalTitle">New barcode. Which item is this?</b>
     <div id="learnRawRow" style="font-size:14px;color:var(--muted)">Scan seen: <code id="learnRaw"></code></div>
+    <div id="learnWarn" style="font-size:15px;font-weight:700;color:var(--swap);margin-bottom:6px">Search first. The same product from another maker is probably already in the list. Pick it so both barcodes share one count.</div>
     <input type="text" id="learnSearch" placeholder="Type to search the item list" autocomplete="off">
     <div id="learnList"></div>
     <button class="light" id="learnNew">Not in the list? Add as a new item</button>
@@ -306,7 +307,7 @@ function status() {
     '<span>' + (online ? '<span class="pill ok">Online</span>' : '<span class="pill warn">Offline: scans are saved on this device</span>') + '</span>' +
     '<span>' + (pend ? '<span class="pill warn">' + pend + ' waiting to upload</span> ' : '') +
     (rej ? '<span class="pill bad">' + rej + ' rejected</span>' : '') + '</span>' +
-    '<span>' + items.length + ' items loaded &middot; version 2026-12-06 b <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
+    '<span>' + items.length + ' items loaded &middot; version 2026-12-06 c <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
     (loadErr ? '<div style="flex-basis:100%;color:var(--bad)">' + esc(loadErr) + '</div>' : '');
   const rl = $('reloadLink'); if (rl) rl.onclick = e => { e.preventDefault(); loadData(); };
   const rs = $('resetLink'); if (rs) rs.onclick = e => { e.preventDefault(); try { localStorage.removeItem('cfg'); } catch (x) {} location.reload(); };
@@ -567,7 +568,7 @@ function expectedList() {
   return '<li style="font-weight:800;margin-top:8px">The system expects on ' + esc(selAircraft) + ':</li>' + ex.map(e => '<li style="color:var(--muted)"><span style="flex:1">' + esc(e[0]) + '</span><span class="n">&times; ' + e[1] + '</span></li>').join('');
 }
 function openInvPick() {
-  invPick = true; $('modalTitle').textContent = 'Count by hand. Which item?'; $('learnRawRow').classList.add('hidden'); $('learnNew').classList.add('hidden');
+  invPick = true; $('modalTitle').textContent = 'Count by hand. Which item?'; $('learnRawRow').classList.add('hidden'); $('learnNew').classList.add('hidden'); $('learnWarn').classList.add('hidden');
   $('learnSearch').value = ''; renderLearn(''); $('modal').classList.remove('hidden'); setTimeout(() => $('learnSearch').focus(), 50);
 }
 function invHand(name) {
@@ -834,6 +835,9 @@ async function addNewItem() {
   const raw = pendingRaw; if (!raw) return;
   if (!sb || !navigator.onLine) { window.alert('Adding a new item needs a connection. Try again when online.'); return; }
   const name = (window.prompt('New item name (include size, like 18 gauge needle):') || '').trim(); if (!name) return;
+  const words = name.toLowerCase().split(/[^a-z0-9.]+/).filter(w => w.length > 2 && !/^\d+$/.test(w));
+  const like = items.filter(i => { const n = i.name.toLowerCase(); return words.length && words.filter(w => n.indexOf(w) >= 0).length >= Math.min(2, words.length); }).slice(0, 6);
+  if (like.length && !window.confirm('These look similar:\n\n' + like.map(i => '- ' + i.name).join('\n') + '\n\nIs it the same product from another maker?\n\nOK = go back and pick it from the list (best).\nCancel = it really is a new product.')) { /* continue as new */ } else if (like.length) { $('learnSearch').value = words[0]; renderLearn(words[0]); return; }
   const cats = [...new Set(items.map(i => i.sub_container).filter(Boolean))].sort();
   const pick = window.prompt('Which category? Type the number:\n' + cats.map((c, i) => (i + 1) + '. ' + c).join('\n'));
   const cat = cats[parseInt(pick, 10) - 1]; if (!cat) { window.alert('No category chosen. Nothing added.'); return; }
@@ -844,8 +848,20 @@ async function addNewItem() {
   items.push({ name: r.data || name, sub_container: cat, par_level: par, barcode: null, earliest_expiration: null }); LS.set('items', items); buildIndex();
   learn(r.data || name);
 }
-function closeLearn() { $('modal').classList.add('hidden'); pendingRaw = null; invPick = false; $('modalTitle').textContent = 'New barcode. Which item is this?'; $('learnRawRow').classList.remove('hidden'); $('learnNew').classList.remove('hidden'); $('scanInput').focus(); }
+function closeLearn() { $('modal').classList.add('hidden'); pendingRaw = null; invPick = false; $('modalTitle').textContent = 'New barcode. Which item is this?'; $('learnRawRow').classList.remove('hidden'); $('learnNew').classList.remove('hidden'); $('learnWarn').classList.remove('hidden'); $('scanInput').focus(); }
 
+async function askManufacturer() {
+  let mans = [];
+  try { const r = await sb.from('manufacturers').select('name').order('name'); mans = (r.data || []).map(x => x.name); } catch (e) {}
+  const txt = 'Who makes this one?\nType the number, or leave blank to skip.\n' + mans.map((m, i) => (i + 1) + '. ' + m).join('\n') + '\n' + (mans.length + 1) + '. Other (type the name next)';
+  const a = window.prompt(txt); if (a == null) return undefined;
+  const n = parseInt(a, 10); if (!a.trim()) return null;
+  if (n >= 1 && n <= mans.length) return mans[n - 1];
+  let nm = n === mans.length + 1 ? window.prompt('Manufacturer name:') : a.trim();
+  nm = (nm || '').trim(); if (!nm) return null;
+  try { await sb.rpc('add_manufacturer', { p_call: user.call, p_name: nm }); } catch (e) {}
+  return nm;
+}
 async function learn(name) {
   const raw = pendingRaw; if (!raw) return;
   const p = parseGS1(raw);
@@ -855,8 +871,9 @@ async function learn(name) {
   if (dupName) { window.alert('This barcode is already linked to "' + dupName + '". A batch editor must unlink it first.'); return; }
   const msg = 'Link this barcode to:\n\n' + name + '\n\nAre you sure?';
   if (!window.confirm(msg)) return;
-  codes.push({ code: key, item_name: name, manufacturer: null }); LS.set('codes', codes); buildIndex();
-  enqueueOp('link_barcode', { p_call: user.call, p_item: name, p_code: key, p_manufacturer: null });
+  const man = (sb && navigator.onLine) ? await askManufacturer() : null; if (man === undefined) return;
+  codes.push({ code: key, item_name: name, manufacturer: man }); LS.set('codes', codes); buildIndex();
+  enqueueOp('link_barcode', { p_call: user.call, p_item: name, p_code: key, p_manufacturer: man });
   closeLearn();
   onScan(raw);
 }
