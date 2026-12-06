@@ -180,6 +180,7 @@
     <div id="learnRawRow" style="font-size:14px;color:var(--muted)">Scan seen: <code id="learnRaw"></code></div>
     <input type="text" id="learnSearch" placeholder="Type to search the item list" autocomplete="off">
     <div id="learnList"></div>
+    <button class="light" id="learnNew">Not in the list? Add as a new item</button>
     <button class="light" id="learnCancel">Cancel</button>
   </div>
 </div>
@@ -565,7 +566,7 @@ function expectedList() {
   return '<li style="font-weight:800;margin-top:8px">The system expects on ' + esc(selAircraft) + ':</li>' + ex.map(e => '<li style="color:var(--muted)"><span style="flex:1">' + esc(e[0]) + '</span><span class="n">&times; ' + e[1] + '</span></li>').join('');
 }
 function openInvPick() {
-  invPick = true; $('modalTitle').textContent = 'Count by hand. Which item?'; $('learnRawRow').classList.add('hidden');
+  invPick = true; $('modalTitle').textContent = 'Count by hand. Which item?'; $('learnRawRow').classList.add('hidden'); $('learnNew').classList.add('hidden');
   $('learnSearch').value = ''; renderLearn(''); $('modal').classList.remove('hidden'); setTimeout(() => $('learnSearch').focus(), 50);
 }
 function invHand(name) {
@@ -828,7 +829,21 @@ function renderLearn(q) {
   $('learnList').innerHTML = list.map(i => '<button data-n="' + esc(i.name) + '">' + esc(i.name) + '<small>' + esc(i.sub_container || '') + '</small></button>').join('') ||
     '<div style="padding:12px;color:var(--muted)">No match</div>';
 }
-function closeLearn() { $('modal').classList.add('hidden'); pendingRaw = null; invPick = false; $('modalTitle').textContent = 'New barcode. Which item is this?'; $('learnRawRow').classList.remove('hidden'); $('scanInput').focus(); }
+async function addNewItem() {
+  const raw = pendingRaw; if (!raw) return;
+  if (!sb || !navigator.onLine) { window.alert('Adding a new item needs a connection. Try again when online.'); return; }
+  const name = (window.prompt('New item name (include size, like 18 gauge needle):') || '').trim(); if (!name) return;
+  const cats = [...new Set(items.map(i => i.sub_container).filter(Boolean))].sort();
+  const pick = window.prompt('Which category? Type the number:\n' + cats.map((c, i) => (i + 1) + '. ' + c).join('\n'));
+  const cat = cats[parseInt(pick, 10) - 1]; if (!cat) { window.alert('No category chosen. Nothing added.'); return; }
+  const par = parseInt(window.prompt('Par level (how many should be kept)? Use 0 if unsure:', '0'), 10) || 0;
+  if (!window.confirm('Add new item?\n\n' + name + '\nCategory: ' + cat + '\nPar: ' + par + '\n\nAnd link this barcode to it.')) return;
+  const r = await sb.rpc('add_item', { p_call: user.call, p_name: name, p_category: cat, p_par: par });
+  if (r.error) { window.alert('Not added: ' + r.error.message + (/editor|permission/i.test(r.error.message) ? '' : '')); return; }
+  items.push({ name: r.data || name, sub_container: cat, par_level: par, barcode: null, earliest_expiration: null }); LS.set('items', items); buildIndex();
+  learn(r.data || name);
+}
+function closeLearn() { $('modal').classList.add('hidden'); pendingRaw = null; invPick = false; $('modalTitle').textContent = 'New barcode. Which item is this?'; $('learnRawRow').classList.remove('hidden'); $('learnNew').classList.remove('hidden'); $('scanInput').focus(); }
 
 async function learn(name) {
   const raw = pendingRaw; if (!raw) return;
@@ -869,7 +884,7 @@ function init() {
   $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
-  $('learnCancel').onclick = closeLearn;
+  $('learnCancel').onclick = closeLearn; $('learnNew').onclick = addNewItem;
   $('invHand').onclick = () => { resetIdle(); openInvPick(); };
   $('kitConfirm').onclick = () => { resetIdle(); kitMove(); }; $('kitNew').onclick = () => { resetIdle(); kitNew(); }; $('assetNew').onclick = () => { resetIdle(); assetNew(); };
   $('kitInfo').onclick = e => {
