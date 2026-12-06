@@ -96,7 +96,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
-const LOCS = ['CLOSET', 'FK', 'LK', 'RR', 'NORTH', 'SOUTH', 'NORTH-STORE', 'SOUTH-STORE'];
+const LOCS = ['CLOSET', 'FK', 'LK', 'RR', 'NORTH', 'SOUTH', 'NORTH-STORE', 'SOUTH-STORE', 'NORTH-AIRWAY', 'NORTH-ICU', 'NORTH-HANDTEVY', 'SOUTH-AIRWAY', 'SOUTH-ICU', 'SOUTH-HANDTEVY'];
 let sb = null, call = null, canEdit = false, shown = [], editing = null, mans = [], findName = null;
 
 async function loadMans() {
