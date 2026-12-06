@@ -148,6 +148,7 @@
 
     <div class="card hidden" id="kitCard">
       <b>Move a kit (bag or equipment set)</b>
+      <div id="toRow" class="hidden" style="margin-top:10px"></div>
       <div id="kitInfo" style="margin-top:8px;font-size:18px">Scan the kit's barcode, pick where it is going above, then confirm.</div>
       <div class="row" style="margin-top:10px;gap:8px"><button id="kitConfirm" class="hidden" style="flex:2;font-size:20px;padding:16px">CONFIRM MOVE</button><button class="light" id="kitNew" style="flex:1">Register a new kit</button><button class="light" id="assetNew" style="flex:1">Register an asset</button></div>
       <div id="kitMsg" style="margin-top:8px"></div>
@@ -309,7 +310,7 @@ function status() {
     '<span>' + (online ? '<span class="pill ok">Online</span>' : '<span class="pill warn">Offline: scans are saved on this device</span>') + '</span>' +
     '<span>' + (pend ? '<span class="pill warn">' + pend + ' waiting to upload</span> ' : '') +
     (rej ? '<span class="pill bad">' + rej + ' rejected</span>' : '') + '</span>' +
-    '<span>' + items.length + ' items loaded &middot; version 2026-12-06 e <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
+    '<span>' + items.length + ' items loaded &middot; version 2026-12-06 f <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
     (loadErr ? '<div style="flex-basis:100%;color:var(--bad)">' + esc(loadErr) + '</div>' : '');
   const rl = $('reloadLink'); if (rl) rl.onclick = e => { e.preventDefault(); loadData(); };
   const rs = $('resetLink'); if (rs) rs.onclick = e => { e.preventDefault(); try { localStorage.removeItem('cfg'); } catch (x) {} location.reload(); };
@@ -349,13 +350,14 @@ function renderAircraft() {
   const tails = aircraft.filter(t => BASES.indexOf(t) < 0 && !isSub(t));
   const baseLocs = [];
   BASES.forEach(b => ['', '-AIRWAY', '-ICU', '-HANDTEVY', '-STORE'].forEach(x => { if (aircraft.indexOf(b + x) >= 0) baseLocs.push(b + x); }));
-  const locs = tails.concat(baseLocs, mode === 'inv' || mode === 'kit' ? ['CLOSET'] : []);
+  const locs = tails.concat(mode === 'kit' ? baseLocs.filter(t => BASES.indexOf(t) >= 0) : baseLocs, mode === 'inv' || mode === 'kit' ? ['CLOSET'] : []);
+  const cur = mode === 'kit' ? (kit ? kit.location : kitFrom) : selAircraft;
   $('acRow').innerHTML = locs.map(t => {
     const sub = isSub(t);
     const cls = sub ? ' base store' : (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base' + (t === 'NORTH' ? ' north' : t === 'SOUTH' ? ' south' : ''));
     const inner = BASES.indexOf(t) >= 0 ? '<img src="' + (t === 'SOUTH' ? 'south-logo.png?v=b' : 'north-logo.png?v=b') + '" alt="" style="height:84px;vertical-align:middle;margin-right:10px;pointer-events:none">' + esc(t)
       : sub ? '<span style="font-size:44px;vertical-align:middle;margin-right:10px;pointer-events:none">' + (SUBLOC_ICON[t.split('-')[1]] || '') + '</span>' + esc(AC_NAME[t] || t) : esc(t);
-    return '<button class="ac' + cls + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + inner + '</button>';
+    return '<button class="ac' + cls + (t === cur ? ' on' : '') + '" data-t="' + esc(t) + '">' + inner + '</button>';
   }).join('');
 }
 
@@ -609,7 +611,7 @@ function setBasketTitle() {
 function renderMode() {
   renderRun();
   document.querySelectorAll('#modeRow .mode').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.classList.toggle('off', b.dataset.m === 'off' && mode === 'off'); b.classList.toggle('inv', b.dataset.m === 'inv' && mode === 'inv'); });
-  $('acLabel').textContent = mode === 'kit' ? 'Where is the kit going?' : mode === 'on' ? 'Which aircraft or base are these items going to?' : mode === 'off' ? 'Which aircraft or base are these items coming off?' : 'Where are you counting?';
+  $('acLabel').textContent = mode === 'kit' ? 'MOVING FROM: where are the bags now?' : mode === 'on' ? 'Which aircraft or base are these items going to?' : mode === 'off' ? 'Which aircraft or base are these items coming off?' : 'Where are you counting?';
   $('invCard').classList.toggle('hidden', mode !== 'inv'); $('kitCard').classList.toggle('hidden', mode !== 'kit'); $('basketCard').classList.toggle('hidden', mode === 'inv' || mode === 'kit');
   if (mode !== 'inv' && mode !== 'kit' && selAircraft === 'CLOSET') selAircraft = null;
   renderAircraft(); renderInv(); renderKit();
@@ -630,6 +632,7 @@ function parBar(name) {
     '<div style="height:20px;background:#e3e8ec;border:2px solid ' + col + ';border-radius:10px;overflow:hidden;margin-top:4px"><div style="height:100%;width:' + pct + '%;background:' + col + '"></div></div></div>';
 }
 function onboardAdj(name, d) { if (onboardLoc && onboardLoc === selAircraft) onboard.set(name, Math.max(0, (onboard.get(name) || 0) + d)); }
+let kitFrom = null;      // kit mode: where the bags are NOW (top row); destination is selAircraft
 let kit = null;          // a single kit or asset that was scanned: { kind, id, name, barcode, location, status }
 let swap = null;         // master swap in progress: { from, list:[{kind,id,label,status,moved}] }
 const SWAP_CODE = 'AIRCRAFT-SWAP';
@@ -650,7 +653,7 @@ function kitPickList() {
   if (!kitList || !kitList.length) return '';
   const asg = Object.keys(baseAsg).map(b => b.charAt(0) + b.slice(1).toLowerCase() + ' is on ' + (AC_NAME[baseAsg[b]] || baseAsg[b])).join('. ');
   const sets = kitSets.map(k => '<button data-kit="' + esc(k.barcode) + '" style="min-width:200px;font-weight:800">' + esc(k.name) + '<small style="display:block;font-weight:400">all bags together</small></button>').join('');
-  const locs = [...new Set(kitList.map(k => k.location))].sort((a, b) => (a === 'CLOSET') - (b === 'CLOSET') || a.localeCompare(b));
+  const locs = [...new Set(kitList.map(k => k.location))].filter(l => !kitFrom || l === kitFrom).sort((a, b) => (a === 'CLOSET') - (b === 'CLOSET') || a.localeCompare(b));
   const groups = locs.map(l => {
     const bags = kitList.filter(k => k.location === l);
     const bases = [...new Set(bags.map(k => k.base).filter(Boolean))].map(b => b.charAt(0) + b.slice(1).toLowerCase()).join(' and ');
@@ -662,7 +665,18 @@ function kitPickList() {
     '<div style="margin-top:10px;font-weight:800">Move a whole set:</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' + sets + '</div>' +
     '<div style="margin-top:12px;font-weight:800">Or tap the bags that are moving (tap again to unselect), then pick where they go. Bags are grouped by where they are now:</div>' + groups;
 }
+function renderToRow() {
+  const BASES = ['NORTH','SOUTH'], from = kit ? kit.location : (swap && swap.from) || kitFrom;
+  const tr = $('toRow');
+  if (mode !== 'kit' || !from || from === 'MIXED') { tr.classList.add('hidden'); tr.innerHTML = ''; return; }
+  const tails = aircraft.filter(t => BASES.indexOf(t) < 0 && !/^(NORTH|SOUTH)-/.test(t)), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
+  const dests = tails.concat(bases, ['CLOSET']).filter(t => t !== from);
+  tr.classList.remove('hidden');
+  tr.innerHTML = '<div style="font-size:34px;font-weight:900;letter-spacing:.06em;margin:6px 0">MOVING TO</div><div class="row" style="flex-wrap:wrap;gap:8px">' +
+    dests.map(t => '<button class="ac' + (t === selAircraft ? ' on' : '') + '" data-to="' + esc(t) + '" style="min-height:84px;font-size:26px;flex:1 1 150px;' + (t === selAircraft ? 'outline:4px solid #ffd54a' : '') + '">' + esc(AC_NAME[t] || t) + '</button>').join('') + '</div>';
+}
 function renderKit() {
+  renderToRow(); if (mode === 'kit') renderAircraft();
   const dest = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : null;
   const info = $('kitInfo'), cf = $('kitConfirm');
   if (swap) {
@@ -681,7 +695,7 @@ function renderKit() {
   if (!kit) {
     const n = kitSel.size;
     info.innerHTML = (n ? '<b>' + n + ' bag' + (n === 1 ? '' : 's') + ' selected.</b> ' + (dest ? 'Moving to <b>' + esc(dest) + '</b>. Tap CONFIRM MOVE.' : 'Now pick where they are going above.') + ' <button class="light" data-clearsel="1" style="margin-left:8px">Clear</button>'
-      : (dest ? '<b>' + esc(dest) + '</b> is picked as the destination. ' : '') + "First tell me WHAT is moving: scan a kit, an asset or the master AIRCRAFT-SWAP barcode, or tap kits below. Then pick where it is going and confirm.") + kitPickList();
+      : (!kitFrom ? '<b>Step 1:</b> tap in the top row where the bags are NOW. Or scan a kit, an asset or the AIRCRAFT-SWAP barcode.' : (dest ? '<b>' + esc(dest) + '</b> is picked as the destination. ' : '') + '<b>Step 2:</b> tap the bags that are moving, then tap MOVING TO and confirm.')) + (kitFrom ? kitPickList() : '');
     cf.textContent = 'CONFIRM MOVE' + (n ? ' (' + n + ' bag' + (n === 1 ? '' : 's') + ')' : '');
     cf.classList.toggle('hidden', !(n && dest)); loadKitList(); return;
   }
@@ -693,7 +707,7 @@ function renderKit() {
   if (dest && selAircraft === kit.location) info.innerHTML += '<br><span class="low">That is where it already is.</span>';
 }
 async function startSwap() {
-  swap = { from: null, list: [] }; kit = null; $('kitMsg').textContent = ''; renderKit(); beep('ok');
+  swap = { from: null, list: [] }; kit = null; $('kitMsg').textContent = ''; renderKit(); beep('ok'); if (kitFrom) pickFrom(kitFrom);
 }
 async function pickFrom(loc) {
   try {
@@ -909,13 +923,15 @@ function init() {
   burstSubmit($('scanInput'), onScan);
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
-  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
-  $('acRow').onclick = e => { const bt = e.target.closest && e.target.closest('button'); const t = bt && bt.dataset.t; if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
+  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; if (m === 'kit') { kitFrom = null; selAircraft = null; } kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
+  $('acRow').onclick = e => { const bt = e.target.closest && e.target.closest('button'); const t = bt && bt.dataset.t; if (t && mode === 'kit') { kitFrom = t; selAircraft = null; kitSel.clear(); if (kit) { kit = null; } if (swap) { swap = null; } renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); return; }
+    if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
   $('learnCancel').onclick = closeLearn; $('learnNew').onclick = addNewItem;
   $('invHand').onclick = () => { resetIdle(); openInvPick(); };
   $('kitConfirm').onclick = () => { resetIdle(); kitMove(); }; $('kitNew').onclick = () => { resetIdle(); kitNew(); }; $('assetNew').onclick = () => { resetIdle(); assetNew(); };
+  $('toRow').onclick = e => { const b = e.target.closest('button'); if (!b || !b.dataset.to) return; resetIdle(); selAircraft = b.dataset.to; renderKit(); };
   $('kitInfo').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; resetIdle();
     if (b.dataset.from) { pickFrom(b.dataset.from); return; }
