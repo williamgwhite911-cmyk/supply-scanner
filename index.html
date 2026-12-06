@@ -310,7 +310,7 @@ function status() {
     '<span>' + (online ? '<span class="pill ok">Online</span>' : '<span class="pill warn">Offline: scans are saved on this device</span>') + '</span>' +
     '<span>' + (pend ? '<span class="pill warn">' + pend + ' waiting to upload</span> ' : '') +
     (rej ? '<span class="pill bad">' + rej + ' rejected</span>' : '') + '</span>' +
-    '<span>' + items.length + ' items loaded &middot; version 2026-12-06 f <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
+    '<span>' + items.length + ' items loaded &middot; version 2026-12-06 g <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
     (loadErr ? '<div style="flex-basis:100%;color:var(--bad)">' + esc(loadErr) + '</div>' : '');
   const rl = $('reloadLink'); if (rl) rl.onclick = e => { e.preventDefault(); loadData(); };
   const rs = $('resetLink'); if (rs) rs.onclick = e => { e.preventDefault(); try { localStorage.removeItem('cfg'); } catch (x) {} location.reload(); };
@@ -695,7 +695,7 @@ function renderKit() {
   if (!kit) {
     const n = kitSel.size;
     info.innerHTML = (n ? '<b>' + n + ' bag' + (n === 1 ? '' : 's') + ' selected.</b> ' + (dest ? 'Moving to <b>' + esc(dest) + '</b>. Tap CONFIRM MOVE.' : 'Now pick where they are going above.') + ' <button class="light" data-clearsel="1" style="margin-left:8px">Clear</button>'
-      : (!kitFrom ? '<b>Step 1:</b> tap in the top row where the bags are NOW. Or scan a kit, an asset or the AIRCRAFT-SWAP barcode.' : (dest ? '<b>' + esc(dest) + '</b> is picked as the destination. ' : '') + '<b>Step 2:</b> tap the bags that are moving, then tap MOVING TO and confirm.')) + (kitFrom ? kitPickList() : '');
+      : (!kitFrom ? '<b>Step 1:</b> tap in the top row where the bags are NOW. Or scan a kit, an asset or the AIRCRAFT-SWAP barcode.' : !dest ? '<div style="font-size:26px;font-weight:800">From ' + esc(AC_NAME[kitFrom] || kitFrom) + '</div><b>Step 2:</b> tap MOVING TO below: where are they going?' : '<div style="font-size:26px;font-weight:800">' + esc(AC_NAME[kitFrom] || kitFrom) + ' &rarr; ' + esc(dest) + '</div><b>Step 3:</b> tap the bags that are moving, then CONFIRM MOVE.')) + (kitFrom && dest ? kitPickList() : '');
     cf.textContent = 'CONFIRM MOVE' + (n ? ' (' + n + ' bag' + (n === 1 ? '' : 's') + ')' : '');
     cf.classList.toggle('hidden', !(n && dest)); loadKitList(); return;
   }
