@@ -264,6 +264,7 @@ let sheetIdx = new Map();
 let inv = new Map();       // inventory mode: item name -> { qty, exp, expired, soon }
 let invPick = false;
 let items = LS.get('items', []);
+let codes = LS.get('codes', []);   // manufacturer barcodes: { code, item_name, manufacturer }
 let aircraft = LS.get('aircraft', ['RR', 'FK', 'LK']);
 let index = new Map();
 let user = null;              // { call, name, verified }
@@ -303,7 +304,7 @@ function status() {
     '<span>' + (online ? '<span class="pill ok">Online</span>' : '<span class="pill warn">Offline: scans are saved on this device</span>') + '</span>' +
     '<span>' + (pend ? '<span class="pill warn">' + pend + ' waiting to upload</span> ' : '') +
     (rej ? '<span class="pill bad">' + rej + ' rejected</span>' : '') + '</span>' +
-    '<span>' + items.length + ' items loaded <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
+    '<span>' + items.length + ' items loaded <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
     (loadErr ? '<div style="flex-basis:100%;color:var(--bad)">' + esc(loadErr) + '</div>' : '');
   const rl = $('reloadLink'); if (rl) rl.onclick = e => { e.preventDefault(); loadData(); };
   const rs = $('resetLink'); if (rs) rs.onclick = e => { e.preventDefault(); try { localStorage.removeItem('cfg'); } catch (x) {} location.reload(); };
@@ -314,6 +315,8 @@ function buildIndex() {
   index = new Map();
   sheetIdx = new Map();
   items.forEach(it => { if (it.barcode) index.set(normKey(it.barcode), it); if (it.sheet_code) sheetIdx.set(String(it.sheet_code).toUpperCase(), it); });
+  const byName = new Map(items.map(it => [it.name, it]));
+  codes.forEach(c => { const it = byName.get(c.item_name); if (it && c.code) index.set(normKey(c.code), it); });   // any number of manufacturer codes per product
 }
 
 async function loadData() {
@@ -326,6 +329,8 @@ async function loadData() {
     const b = await sb.from('aircraft').select('tail').order('tail');
     if (b.error) loadErr += (loadErr ? ' | ' : '') + 'aircraft: ' + (b.error.message || b.error.code || 'error');
     else if (b.data && b.data.length) { aircraft = b.data.map(r => r.tail); LS.set('aircraft', aircraft); }
+    const cb = await sb.from('item_barcodes').select('code,item_name,manufacturer').eq('active', true).limit(5000);
+    if (!cb.error && cb.data) { codes = cb.data; LS.set('codes', codes); }
     const c = await sb.rpc('closet_stock');
     if (!c.error && c.data) { closet = new Map(c.data.map(r => [r.item_name, +r.on_hand])); }
   } catch (e) { loadErr = 'Could not reach the database: ' + (e.message || e); }
@@ -350,7 +355,14 @@ async function flush() {
     while (ops.length) {
       const op = ops[0];
       const r = await sb.rpc(op.fn, op.args);
-      if (r.error) break;
+      if (r.error) {
+        const ec = String(r.error.code || '');
+        if (ec === 'P0001' || ec === 'PGRST202' || ec.startsWith('22') || ec.startsWith('23')) {   // refused by a rule, or function not found: do not retry forever
+          const rej = LS.get('rejected', []); rej.push({ row: op, why: r.error.message }); LS.set('rejected', rej);
+          ops.shift(); LS.set('pendingOps', ops); continue;
+        }
+        break;
+      }
       ops.shift(); LS.set('pendingOps', ops);
     }
     let q = LS.get('pending', []);
@@ -372,6 +384,15 @@ async function flush() {
 
 function enqueue(row) {
   const q = LS.get('pending', []); q.push(row); LS.set('pending', q); status(); flush();
+}
+// Keeps batch quantities and locations in step with each scan. Never blocks scanning: if no batch is on record the server does nothing.
+function trackMove(sc, action) {
+  if (!user || !selAircraft || !sc) return;
+  let from = selAircraft, to = null, reason = action;
+  if (action === 'checkout') { from = 'CLOSET'; to = selAircraft; reason = null; }
+  else if (action === 'returned') { to = 'CLOSET'; reason = null; }
+  sc.mvN = (sc.mvN || 0) + 1; sc.mvId = sc.id + '-' + sc.mvN;
+  enqueueOp('move_unit', { p_call: user.call, p_item: sc.name, p_from: from, p_to: to, p_lot: sc.lot || null, p_expiration: sc.exp || null, p_reason: reason, p_client_id: sc.mvId });
 }
 function enqueueOp(fn, args) {
   const ops = LS.get('pendingOps', []); ops.push({ fn, args }); LS.set('pendingOps', ops); flush();
@@ -454,7 +475,7 @@ async function onScan(rawIn) {
   if (sheetItem) {                                   // item-sheet code: no wrapper needed, take-off only
     if (mode === 'inv') { invAdd(sheetItem, null, null, 'unknown', raw); return; }
     if (mode !== 'off') { $('scanErr').textContent = 'Item-sheet codes are for TAKE OFF only.'; beep('bad'); return; }
-    const cid1 = uid(); scans.push({ id: cid1, name: sheetItem.name, action: runReason }); lastScanId = cid1; lastScanAction = runReason; onboardAdj(sheetItem.name, -1); if (runReason === 'returned') closetAdj(sheetItem.name, 1);
+    const cid1 = uid(); const sc1 = { id: cid1, name: sheetItem.name, action: runReason }; scans.push(sc1); trackMove(sc1, runReason); lastScanId = cid1; lastScanAction = runReason; onboardAdj(sheetItem.name, -1); if (runReason === 'returned') closetAdj(sheetItem.name, 1);
     enqueue({ client_id: cid1, action:runReason, scanned_at:new Date().toISOString(), call_number:user.call, aircraft:selAircraft, item_name:sheetItem.name,
               raw_scan:raw, lot:null, expiration_date:null, expiry_status:'unknown', mission_number:$('mission').value.trim() || null });
     basket.set(sheetItem.name, (basket.get(sheetItem.name) || 0) + 1);
@@ -470,7 +491,7 @@ async function onScan(rawIn) {
   const st = statusFor(expiry);
   if (mode === 'inv') { invAdd(item, expiry, p.lot, st, raw); return; }
   const action = mode === 'on' ? 'checkout' : (runReason === 'used' && (st === 'expired' || st === 'expiring_30') ? 'expired_swap' : runReason);
-  const cid = uid(); scans.push({ id: cid, name: item.name, action }); lastScanId = cid; lastScanAction = action;
+  const cid = uid(); const sc = { id: cid, name: item.name, action, lot: p.lot || null, exp: p.expiry ? expiry : null }; scans.push(sc); trackMove(sc, action); lastScanId = cid; lastScanAction = action;
   closetAdj(item.name, action === 'checkout' ? -1 : action === 'returned' ? 1 : 0); onboardAdj(item.name, action === 'checkout' ? 1 : -1);
   enqueue({
     client_id: cid,
@@ -761,7 +782,7 @@ function setReason(act, idIn) {
   const q = LS.get('pending', []); q.forEach(r => { if (r.client_id === id) r.action = act; }); LS.set('pending', q);   // not uploaded yet
   enqueueOp('set_checkout_action', { p_client_id: id, p_call: user.call, p_action: act });                              // already uploaded
   setTimeout(flush, 2000);
-  const sc = scans.find(x => x.id === id); if (sc) { if (sc.action === 'returned') closetAdj(sc.name, -1); if (act === 'returned') closetAdj(sc.name, 1); sc.action = act; }
+  const sc = scans.find(x => x.id === id); if (sc) { if ((sc.action === 'returned') !== (act === 'returned') && sc.mvId) { enqueueOp('undo_move', { p_call: user.call, p_client_id: sc.mvId }); trackMove(sc, act); } if (sc.action === 'returned') closetAdj(sc.name, -1); if (act === 'returned') closetAdj(sc.name, 1); sc.action = act; }
   if (id === lastScanId) { lastScanAction = act; if (lastItem && !idIn) showBanner(lastItem, 'ok', null, null, false, act); }
   if (mode === 'off') renderBasket();
   beep('ok'); $('scanInput').focus();
@@ -773,6 +794,7 @@ function delScan(name, id) {
   if (s.action === 'checkout') { closetAdj(name, 1); onboardAdj(name, -1); } else { onboardAdj(name, 1); if (s.action === 'returned') closetAdj(name, -1); }
   const c = (basket.get(name) || 1) - 1; if (c > 0) basket.set(name, c); else basket.delete(name);
   LS.set('pending', LS.get('pending', []).filter(r => r.client_id !== s.id));   // not uploaded yet: just drop it
+  if (s.mvId) enqueueOp('undo_move', { p_call: user.call, p_client_id: s.mvId });   // put the unit back in its batch
   enqueueOp('void_checkout', { p_client_id: s.id, p_call: user.call });          // already uploaded: remove it from the log
   setTimeout(flush, 2000);
   renderBasket(); $('banner').className = 'hidden'; beep('warn'); $('scanInput').focus();
@@ -813,11 +835,12 @@ async function learn(name) {
   const p = parseGS1(raw);
   const key = p.gtin || raw;
   const it = items.find(i => i.name === name); if (!it) return;
-  const dup = items.find(i => i.barcode && i.name !== name && normKey(i.barcode) === normKey(key));
-  const msg = (dup ? 'WARNING: this barcode is already assigned to "' + dup.name + '".\n\n' : '') + 'Link this barcode to:\n\n' + name + '\n\nAre you sure?';
+  const dup = index.get(normKey(key)); const dupName = dup && dup.name !== name ? dup.name : null;
+  if (dupName) { window.alert('This barcode is already linked to "' + dupName + '". A batch editor must unlink it first.'); return; }
+  const msg = 'Link this barcode to:\n\n' + name + '\n\nAre you sure?';
   if (!window.confirm(msg)) return;
-  it.barcode = key; LS.set('items', items); buildIndex();
-  enqueueOp('learn_barcode', { p_item: name, p_key: key });
+  codes.push({ code: key, item_name: name, manufacturer: null }); LS.set('codes', codes); buildIndex();
+  enqueueOp('link_barcode', { p_call: user.call, p_item: name, p_code: key, p_manufacturer: null });
   closeLearn();
   onScan(raw);
 }
