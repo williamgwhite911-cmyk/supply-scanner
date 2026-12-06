@@ -35,6 +35,8 @@
   .ac.base.north, .ac.base.south { color:#fff; min-height:110px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
   .ac.base.north { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(images-5.jpeg) center/cover; }
   .ac.base.south { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(images-4.jpeg) center/cover; }
+  .ac.base.store { background:#1b3b5a; color:#fff; min-height:110px; border:4px solid transparent; }
+  .ac.base.store.on { border-color:#ffd54a; }
   .ac.base.north.on, .ac.base.south.on { border-color:#ffd54a; }
   .ac.pic { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(trauma-star.jpg) center/cover; color:#fff; min-height:110px; font-size:40px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
   .ac.pic.on { background:linear-gradient(rgba(11,61,107,.12),rgba(11,61,107,.12)), url(trauma-star.jpg) center/cover; border-color:#ffd54a; }
@@ -279,7 +281,7 @@ let onboard = new Map(), onboardLoc = null;   // items aboard the selected aircr
 let closet = new Map();      // item name -> units left in the closet (from the last closet count)
 let lastScanId = null, lastScanAction = null;
 let runReason = 'used';       // reason applied to each REMOVE scan
-const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North', SOUTH:'South' };
+const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North Medication Bag', SOUTH:'South Medication Bag', 'NORTH-STORE':'North Storage', 'SOUTH-STORE':'South Storage' };
 const REASONS = [['used','Used on patient'],['expired_swap','Expired'],['damaged','Damaged'],['returned','Returned'],['missing','Missing']];
 let scans = [];               // one entry per scan: { id, name }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -307,7 +309,7 @@ function status() {
     '<span>' + (online ? '<span class="pill ok">Online</span>' : '<span class="pill warn">Offline: scans are saved on this device</span>') + '</span>' +
     '<span>' + (pend ? '<span class="pill warn">' + pend + ' waiting to upload</span> ' : '') +
     (rej ? '<span class="pill bad">' + rej + ' rejected</span>' : '') + '</span>' +
-    '<span>' + items.length + ' items loaded &middot; version 2026-12-06 c <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
+    '<span>' + items.length + ' items loaded &middot; version 2026-12-06 d <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
     (loadErr ? '<div style="flex-basis:100%;color:var(--bad)">' + esc(loadErr) + '</div>' : '');
   const rl = $('reloadLink'); if (rl) rl.onclick = e => { e.preventDefault(); loadData(); };
   const rs = $('resetLink'); if (rs) rs.onclick = e => { e.preventDefault(); try { localStorage.removeItem('cfg'); } catch (x) {} location.reload(); };
@@ -342,10 +344,17 @@ async function loadData() {
 let loadErr = '';
 
 function renderAircraft() {
-  const BASES = ['NORTH', 'SOUTH'];
-  const tails = aircraft.filter(t => BASES.indexOf(t) < 0), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
-  const locs = tails.concat(bases, mode === 'inv' || mode === 'kit' ? ['CLOSET'] : []);
-  $('acRow').innerHTML = locs.map(t => '<button class="ac' + (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base' + (t === 'NORTH' ? ' north' : t === 'SOUTH' ? ' south' : '')) + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + (BASES.indexOf(t) >= 0 ? '<img src="' + (t === 'SOUTH' ? 'south-logo.png?v=b' : 'north-logo.png?v=b') + '" alt="" style="height:' + '84' + 'px;vertical-align:middle;margin-right:10px">' : '') + esc(t) + '</button>').join('');
+  const BASES = ['NORTH', 'SOUTH'], isStore = t => /-STORE$/.test(t);
+  const tails = aircraft.filter(t => BASES.indexOf(t) < 0 && !isStore(t));
+  const baseLocs = [];
+  BASES.forEach(b => { if (aircraft.indexOf(b) >= 0) baseLocs.push(b); if (aircraft.indexOf(b + '-STORE') >= 0) baseLocs.push(b + '-STORE'); });
+  const locs = tails.concat(baseLocs, mode === 'inv' || mode === 'kit' ? ['CLOSET'] : []);
+  $('acRow').innerHTML = locs.map(t => {
+    const cls = isStore(t) ? ' base store' : (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base' + (t === 'NORTH' ? ' north' : t === 'SOUTH' ? ' south' : ''));
+    const inner = BASES.indexOf(t) >= 0 ? '<img src="' + (t === 'SOUTH' ? 'south-logo.png?v=b' : 'north-logo.png?v=b') + '" alt="" style="height:84px;vertical-align:middle;margin-right:10px;pointer-events:none">' + esc(t)
+      : isStore(t) ? '<span style="font-size:44px;vertical-align:middle;margin-right:10px;pointer-events:none">&#128451;</span>' + esc(AC_NAME[t]) : esc(t);
+    return '<button class="ac' + cls + (t === selAircraft ? ' on' : '') + '" data-t="' + esc(t) + '">' + inner + '</button>';
+  }).join('');
 }
 
 /* ---------- Upload queue (offline support) ---------- */
@@ -625,7 +634,7 @@ const SWAP_CODE = 'AIRCRAFT-SWAP';
 const STATUS_TXT = { operational:'Operational', out_of_service:'Out of service', missing:'Missing' };
 function locBtns(cls) {
   const BASES = ['NORTH','SOUTH'];
-  const tails = aircraft.filter(t => BASES.indexOf(t) < 0), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
+  const tails = aircraft.filter(t => BASES.indexOf(t) < 0 && !/-STORE$/.test(t)), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
   return tails.concat(bases, ['CLOSET']).map(t => '<button class="' + cls + '" data-from="' + esc(t) + '">' + esc(AC_NAME[t] || t) + '</button>').join('');
 }
 let kitList = null, kitSets = [], baseAsg = {}, kitSel = new Set();
@@ -899,7 +908,7 @@ function init() {
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
   $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
-  $('acRow').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
+  $('acRow').onclick = e => { const bt = e.target.closest && e.target.closest('button'); const t = bt && bt.dataset.t; if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
   $('learnCancel').onclick = closeLearn; $('learnNew').onclick = addNewItem;

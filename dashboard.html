@@ -261,7 +261,7 @@ function render() {
 
   // per aircraft
   const tails = [...new Set(rows.map(r => r.aircraft))].sort();
-  const cards = (ac ? [ac] : [...new Set(LOG.map(r => r.aircraft))].sort((x, y) => (['NORTH','SOUTH'].indexOf(x) >= 0) - (['NORTH','SOUTH'].indexOf(y) >= 0) || x.localeCompare(y))).map(t => {
+  const cards = (ac ? [ac] : [...new Set(LOG.map(r => r.aircraft))].sort((x, y) => (/^(NORTH|SOUTH)/.test(x) ? 1 : 0) - (/^(NORTH|SOUTH)/.test(y) ? 1 : 0) || x.localeCompare(y))).map(t => {
     const r = rows.filter(x => x.aircraft === t);
     const on = r.filter(x => x.action === 'checkout').length, used = r.filter(x => x.action === 'used').length, swap = r.filter(x => x.action === 'expired_swap').length, dmg = r.filter(x => x.action === 'damaged').length, ret = r.filter(x => x.action === 'returned').length, mis = r.filter(x => x.action === 'missing').length;
     const cnt = latestCount(t);
@@ -274,7 +274,7 @@ function render() {
       note = '<div class="muted" style="font-size:13px;margin-bottom:6px">Counted ' + new Date(cnt.at).toLocaleDateString([], { month:'short', day:'numeric' }) + ', plus scans since</div>';
     } else r.forEach(x => net.set(x.item_name, (net.get(x.item_name) || 0) + (x.action === 'checkout' ? 1 : -1)));
     const board = [...net.entries()].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]);
-    return '<div class="card"><h2>' + (t === 'NORTH' || t === 'SOUTH' ? '' : '<img class="acimg" src="trauma-star.jpg" alt="">') + esc(t) + (t === 'NORTH' || t === 'SOUTH' ? ' base bags' : '') + '</h2><div class="tiles">' +
+    return '<div class="card"><h2>' + (t === 'NORTH' || t === 'SOUTH' || /-STORE$/.test(t) ? '' : '<img class="acimg" src="trauma-star.jpg" alt="">') + esc(t) + (t === 'NORTH' || t === 'SOUTH' ? ' medication bag' : /-STORE$/.test(t) ? ' (supply storage)' : '') + '</h2><div class="tiles">' +
       '<div class="tile on"><b>' + on + '</b><span>Added</span></div>' +
       '<div class="tile used"><b>' + used + '</b><span>Used</span></div>' +
       '<div class="tile swap"><b>' + swap + '</b><span>Expired</span></div>' +
