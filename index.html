@@ -358,6 +358,7 @@ async function loadData() {
 let loadErr = '';
 
 const SUBLOC_ICON = { STORE:'&#128451;', AIRWAY:'&#129786;', ICU:'&#128137;', HANDTEVY:'&#128118;' };
+let baseView = null;   // which base's bags screen is open (NORTH / SOUTH), or null
 function renderAircraft() {
   const BASES = ['NORTH', 'SOUTH'], isSub = t => /^(NORTH|SOUTH)-/.test(t);
   const tails = aircraft.filter(t => BASES.indexOf(t) < 0 && !isSub(t));
@@ -372,11 +373,22 @@ function renderAircraft() {
       : sub ? '<span style="font-size:44px;vertical-align:middle;margin-right:10px;pointer-events:none">' + (SUBLOC_ICON[t.split('-')[1]] || '') + '</span>' + esc(AC_NAME[t] || t) : esc(t);
     return '<button class="ac' + cls + (t === cur ? ' on' : '') + '" data-t="' + esc(t) + '" style="flex:none">' + inner + '</button>';
   };
-  const col = b => '<div style="flex:1;min-width:150px;display:flex;flex-direction:column;gap:8px">' + locs.filter(t => t === b || t.indexOf(b + '-') === 0).map(btn).join('') + '</div>';
-  const hasBase = BASES.some(b => locs.indexOf(b) >= 0);
-  $('acRow').innerHTML = locs.filter(t => tails.indexOf(t) >= 0).map(btn).join('').replace(/style="flex:none"/g, 'style="flex:1"') +
-    (hasBase ? '<div style="flex-basis:100%;display:flex;gap:10px;align-items:flex-start">' + BASES.map(col).join('') + '</div>' : '') +
-    locs.filter(t => t === 'CLOSET').map(btn).join('').replace(/style="flex:none"/g, 'style="flex:1"');
+  const entry = b => '<button class="ac base ' + b.toLowerCase() + (cur && (cur === b || cur.indexOf(b + '-') === 0) ? ' on' : '') + '" data-open="' + b + '" style="flex:1"><img src="' + (b === 'SOUTH' ? 'south-icon.png?v=c' : 'north-icon.png?v=c') + '" alt="" style="height:130px;vertical-align:middle;margin-right:14px;pointer-events:none">' + b + '</button>';
+  const flat = h => h.replace(/style="flex:none"/g, 'style="flex:1"');
+  if (mode !== 'kit' && baseView) {
+    const bagBtn = t => t === baseView ? '<button class="ac base store' + (t === cur ? ' on' : '') + '" data-t="' + t + '" style="flex:none"><span style="font-size:44px;vertical-align:middle;margin-right:10px;pointer-events:none">&#129520;</span>Medication bag</button>' : btn(t);
+    $('acRow').innerHTML = '<button class="light" data-back="1" style="flex-basis:100%;font-size:26px;padding:18px">&larr; Back to Aircraft / North / South</button>' +
+      '<div style="flex-basis:100%;font-size:30px;font-weight:800;margin:6px 0">' + baseView + ' bags</div>' +
+      '<div style="flex-basis:100%;display:flex;flex-direction:column;gap:8px">' + locs.filter(t => t === baseView || t.indexOf(baseView + '-') === 0).map(bagBtn).join('') + '</div>';
+    return;
+  }
+  if (mode !== 'kit') {
+    $('acRow').innerHTML = flat(locs.filter(t => tails.indexOf(t) >= 0).map(btn).join('')) +
+      '<div style="flex-basis:100%;display:flex;gap:10px">' + BASES.filter(b => locs.indexOf(b) >= 0).map(entry).join('') + '</div>' +
+      flat(locs.filter(t => t === 'CLOSET').map(btn).join(''));
+    return;
+  }
+  $('acRow').innerHTML = flat(locs.map(btn).join(''));
 }
 
 /* ---------- Upload queue (offline support) ---------- */
@@ -1029,10 +1041,10 @@ function init() {
   burstSubmit($('scanInput'), onScan);
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
-  $('screenHome').onclick = e => { const b = e.target.closest('button[data-go]'); if (!b) return; resetIdle(); const mb = document.querySelector('#modeRow [data-m="' + b.dataset.go + '"]'); if (mb) mb.click(); show('Scan'); };
+  $('screenHome').onclick = e => { const b = e.target.closest('button[data-go]'); if (!b) return; resetIdle(); baseView = null; const mb = document.querySelector('#modeRow [data-m="' + b.dataset.go + '"]'); if (mb) mb.click(); show('Scan'); };
   $('menuBtn').onclick = () => { resetIdle(); show('Home'); };
   $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; if (m === 'kit') { kitFrom = null; selAircraft = null; } kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
-  $('acRow').onclick = e => { const bt = e.target.closest && e.target.closest('button'); const t = bt && bt.dataset.t; if (t && mode === 'kit') { kitFrom = t; selAircraft = null; kitSel.clear(); if (kit) { kit = null; } if (swap) { swap = null; } renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); return; }
+  $('acRow').onclick = e => { const bt = e.target.closest && e.target.closest('button'); if (bt && bt.dataset.open) { baseView = bt.dataset.open; renderAircraft(); resetIdle(); return; } if (bt && bt.dataset.back) { baseView = null; renderAircraft(); resetIdle(); return; } const t = bt && bt.dataset.t; if (t && mode === 'kit') { kitFrom = t; selAircraft = null; kitSel.clear(); if (kit) { kit = null; } if (swap) { swap = null; } renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); return; }
     if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
