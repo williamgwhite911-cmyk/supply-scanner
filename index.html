@@ -550,7 +550,7 @@ async function onScan(rawIn, boxExp) {
 function dateRow() {
   const lead = scans.find(x => x.id === lastScanId);
   if (!lead || !lead.boxDate) return '';
-  return '<div style="margin-top:10px;font-size:18px">Date used: <b>' + esc(lead.boxDate.slice(5, 7) + '/' + lead.boxDate.slice(2, 4)) + '</b> <button class="light" id="chgDate" style="margin-left:8px">Wrong date? Change</button></div>' +
+  return '<div style="margin-top:10px;font-size:18px">Exp date: <b>' + esc(lead.boxDate.slice(5, 7) + '/' + lead.boxDate.slice(2, 4)) + '</b> <button class="light" id="chgDate" style="margin-left:8px">Wrong date? Change</button></div>' +
     '<div style="margin-top:10px"><button id="secDate" style="font-size:18px;padding:12px 18px">+ 2nd exp date</button> <span style="font-size:14px;margin-left:8px">Total of this item so far: <b>' + scans.filter(x => x.name === lead.name && x.action === lead.action).length + '</b></span></div>';
 }
 function qtyRow() {
