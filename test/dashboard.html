@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head><script>(function(){var P="T:",g=Storage.prototype.getItem,s=Storage.prototype.setItem,r=Storage.prototype.removeItem;Storage.prototype.getItem=function(k){return g.call(this,P+k)};Storage.prototype.setItem=function(k,v){return s.call(this,P+k,v)};Storage.prototype.removeItem=function(k){return r.call(this,P+k)};try{if(!g.call(localStorage,P+"cfg"))s.call(localStorage,P+"cfg",JSON.stringify({url:"https://htruqxptibogqgthlhdf.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh0cnVxeHB0aWJvZ3FndGhsaGRmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2ODE1NDUsImV4cCI6MjExMjI1NzU0NX0.qnoiVHLxFe8lQSPx_SJOgCBiH1d6QNL-ga3LxbmfekE"}))}catch(e){}document.addEventListener("DOMContentLoaded",function(){var b=document.createElement("div");b.textContent="TEST SYSTEM - practice data only - not the real inventory";b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#c00;color:#fff;font:700 13px/22px sans-serif;text-align:center;pointer-events:none";document.body.appendChild(b);document.body.style.paddingTop="22px";document.title="TEST - "+document.title});})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Supply Scanner">
+<title>Supply Dashboard</title>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --ink:#14202b; --muted:#5d6b78; --line:#d9e0e6; --brand:#0b3d6b;
+          --on:#0b3d6b; --used:#1b7f3b; --swap:#b3261e; --warn:#8a5a00; --warnbg:#fff1c9; --badbg:#fde4e2; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#10161c; --card:#1a232c; --ink:#e6edf3; --muted:#9aa9b6; --line:#2c3a46; --brand:#5aa2e0;
+          --on:#5aa2e0; --used:#4cc26f; --swap:#ff7b72; --warn:#e3b341; --warnbg:#3a2f0b; --badbg:#3c1816; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--brand); color:#fff; padding:12px 16px; display:flex; gap:12px; align-items:center; }
+  @media (prefers-color-scheme: dark) { header { color:#0b1218; } }
+  .logo { height:54px; width:auto; border-radius:8px; border:1px solid rgba(255,255,255,.35); }
+  header h1 { margin:0; font-size:19px; flex:1; }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  button, select, input { font:inherit; }
+  button { font-size:18px; font-weight:600; border:0; border-radius:10px; padding:14px 22px; min-height:52px; background:var(--brand); color:#fff; cursor:pointer; }
+  @media (prefers-color-scheme: dark) { button { color:#0b1218; } }
+  button.ghost { background:transparent; border:1px solid currentColor; color:inherit; padding:8px 14px; min-height:0; font-size:15px; }
+  input[type=text], input[type=password], input[type=email], select { width:100%; padding:11px; border:2px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .acimg { height:34px; width:auto; border-radius:6px; vertical-align:middle; margin-right:8px; }
+  .card h2 { margin:0 0 10px; font-size:17px; }
+  .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+  .tiles { display:grid; gap:10px; grid-template-columns:repeat(4,1fr); margin-bottom:10px; }
+  .tile { background:var(--bg); border-radius:10px; padding:10px; text-align:center; }
+  .tile b { display:block; font-size:28px; line-height:1.1; }
+  .tile span { font-size:13px; color:var(--muted); }
+  .on b { color:var(--on); } .used b { color:var(--used); } .swap b { color:var(--swap); }
+  .bar { display:flex; align-items:center; gap:8px; margin:5px 0; font-size:14px; }
+  .bar .lbl { flex:0 0 42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar .trk { flex:1; background:var(--bg); border-radius:5px; height:16px; overflow:hidden; }
+  .bar .fill { height:100%; border-radius:5px; background:var(--used); }
+  .bar .num { flex:0 0 34px; text-align:right; font-weight:700; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  td.n, th.n { text-align:right; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-weight:700; }
+  .t-checkout { background:var(--bg); color:var(--on); } .t-used { background:var(--bg); color:var(--used); } .t-expired_swap { background:var(--badbg); color:var(--swap); } .t-damaged { background:var(--badbg); color:var(--warn); } .t-missing { background:var(--badbg); color:var(--swap); } .t-returned { background:var(--bg); color:var(--on); }
+  .hidden { display:none !important; }
+  .muted { color:var(--muted); }
+  .err { color:var(--swap); min-height:1.4em; }
+  .filters { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; align-items:end; }
+  .filters > div { flex:1; min-width:150px; }
+  .filters label { display:block; font-size:13px; color:var(--muted); margin-bottom:4px; }
+  .scroll { overflow-x:auto; }
+  @media print { header, .filters, button, #dashErr { display:none !important; } body { background:#fff; } .card { break-inside:avoid-page; border-color:#999; } }
+  @media (max-width:600px) { .tiles { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<header><img class="logo" src="trauma-star.jpg" alt="Trauma Star"><h1>Trauma Star Supply Dashboard</h1><span id="who"></span><button class="ghost hidden" id="out">Sign out</button></header>
+<main>
+
+<section id="vCfg" class="card hidden">
+  <h2>Connect</h2>
+  <p class="muted">Paste the project URL and public key (same ones the scan screen uses). Once per device.</p>
+  <input type="text" id="cfgUrl" placeholder="https://xxxx.supabase.co"><div style="height:8px"></div>
+  <input type="text" id="cfgKey" placeholder="Public (anon) key"><div style="height:8px"></div>
+  <button id="cfgSave">Save</button> <span class="err" id="cfgErr"></span>
+</section>
+
+<section id="vLogin" class="card hidden" style="max-width:420px;margin:30px auto">
+  <h2>Sign in</h2>
+  <input type="email" id="em" placeholder="Email" autocomplete="username"><div style="height:8px"></div>
+  <input type="password" id="pw" placeholder="Password" autocomplete="current-password"><div style="height:10px"></div>
+  <button id="go">Sign in</button>
+  <div class="err" id="loginErr"></div>
+  <p class="muted" style="font-size:13px"><a href="#" id="resetCfg">change connection</a></p>
+</section>
+
+<section id="vDash" class="hidden">
+  <div class="filters">
+    <div><label for="range">Time</label>
+      <select id="range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option><option value="0">All time</option></select></div>
+    <div><label for="acSel">Aircraft</label><select id="acSel"><option value="">All aircraft</option></select></div>
+    <button id="refresh">Refresh</button>
+  </div>
+  <div class="err" id="dashErr"></div>
+
+  <div class="grid" id="acCards"></div>
+
+  <div class="card"><h2>Medication bags: stock on record</h2>
+    <div class="tiles" id="bagTiles"></div>
+    <div id="expChart"></div>
+    <div class="filters" style="margin-top:10px"><div><label for="bagSel">Bag / location</label><select id="bagSel"><option value="">All locations</option></select></div></div>
+    <div class="scroll"><table id="bagTbl"></table></div>
+    <p class="muted" style="font-size:13px">From the batch records (drug, lot, expiration, vials). Scanning keeps it current. Expiration is the end of the month printed on the vial.</p></div>
+
+  <div class="grid">
+    <div class="card"><h2>Most used on patients</h2><div id="topUsed"></div></div>
+    <div class="card"><h2>Most swapped for expiry</h2><div id="topSwap"></div></div>
+  </div>
+
+  <div class="card"><h2>Daily activity</h2><div id="daily"></div></div>
+
+  <div class="card"><h2>Expiring in the next 30, 60 and 90 days</h2>
+    <div class="tiles" id="expTiles"></div><div id="expBands"></div><div class="muted" id="expNote" style="font-size:13px;margin-top:8px"></div></div>
+
+  <div class="card"><h2>Restock: what is below par and how many to get back up</h2>
+    <div class="filters"><div><label for="restockLoc">Counted at</label><select id="restockLoc"></select></div><div style="flex:0 0 auto"><button class="ghost" id="printRestock">Print / save as PDF</button></div></div>
+    <div id="restock"></div></div>
+
+  <div class="card"><h2>Below par (last closet count)</h2><div id="belowPar"></div></div>
+
+  <div class="card"><h2>Expiring soon on the shelf (closet records)</h2>
+    <div class="scroll"><table id="expTbl"></table></div></div>
+
+  <div class="card"><h2>Recall search by lot number</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="lotQ" placeholder="Type or paste a lot number (partial is fine)" style="flex:1;min-width:220px" autocomplete="off"><button id="lotGo">Search</button></div>
+    <div id="lotSum" class="muted" style="margin:8px 0"></div>
+    <div class="scroll"><table id="lotTbl"></table></div>
+    <p class="muted" style="font-size:13px">Searches every scan ever logged, not just the date range above. Closet counts do not record lot numbers, so stock that was only counted, never scanned onto an aircraft, will not appear here.</p></div>
+  <div class="card"><h2>Recent activity</h2>
+    <div class="scroll"><table id="recent"></table></div></div>
+    <div class="card"><h2>Kits (bags and equipment sets)</h2><div id="kitAsg" style="margin-bottom:8px"></div><div class="scroll"><table id="kitTbl"></table></div><h2 style="margin-top:14px">Equipment readiness (assets per aircraft)</h2><div class="scroll"><table id="astSum"></table></div>
+    <h2 style="margin-top:14px">Assets (ventilators, pumps, Lucas, monitors, blood warmer)</h2><div class="scroll"><table id="astTbl"></table></div>
+    <h2 style="margin-top:14px">Recent aircraft swaps</h2><div class="scroll"><table id="swapTbl"></table></div>
+    <h2 style="margin-top:14px">Recent kit moves</h2><div class="scroll"><table id="kitMoves"></table></div><p class="muted" style="font-size:13px">Move a kit with MOVE A KIT on the scan screen. <a href="kits.html">Print kit labels</a>.</p></div>
+  <p class="muted" style="font-size:13px">"On board" starts from the latest inventory count for that aircraft, then adds added items and subtracts removed items since. With no count yet it is put on minus used minus swapped for the time range chosen. A skipped take-off scan reads high until the next count.</p>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.100.0/dist/umd/supabase.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const LS = { get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
+const cleanUrl = u => { try { return new URL(String(u).trim()).origin; } catch (e) { return String(u).trim().replace(/\/+$/, ''); } };
+let BASEASG = [];
+const LABEL = { checkout:'Added', used:'Used on patient', expired_swap:'Expired', damaged:'Damaged', returned:'Returned', missing:'Missing' };
+
+function pmCell(l) { if (!l) return '<span class="tag t-expired_swap">no PM recorded</span>'; const due = new Date(l + 'T00:00:00'); due.setFullYear(due.getFullYear() + 1); const days = Math.round((due - new Date()) / 86400000); return due.toLocaleDateString([], { month:'short', day:'numeric', year:'numeric' }) + (days < 0 ? ' <span class="tag t-expired_swap">OVERDUE</span>' : days <= 30 ? ' <span class="tag t-expired_swap">due soon</span>' : ''); }
+let CLOSETNOW = new Map(), KITS = [], KMOVES = [], ASSETS = [], ASSETMIN = [], SWAPS = [];
+let sb = null, LOG = [], ITEMS = [], STAFF = {}, COUNTS = [];
+
+function view(v) { ['Cfg','Login','Dash'].forEach(n => $('v' + n).classList.toggle('hidden', n !== v)); $('out').classList.toggle('hidden', v !== 'Dash'); }
+
+async function start() {
+  const cfg = LS.get('cfg', null);
+  if (!cfg) { view('Cfg'); return; }
+  sb = window.supabase.createClient(cleanUrl(cfg.url), String(cfg.key).trim(), { auth: { persistSession: true, storageKey: 'dash-auth' } });
+  const { data } = await sb.auth.getSession();
+  if (data && data.session) { $('who').textContent = data.session.user.email; view('Dash'); load(); } else view('Login');
+}
+
+$('cfgSave').onclick = () => {
+  const url = cleanUrl($('cfgUrl').value), key = $('cfgKey').value.trim();
+  if (!/^https:\/\/.+/.test(url) || key.length < 20) { $('cfgErr').textContent = 'Enter both values.'; return; }
+  LS.set('cfg', { url, key }); start();
+};
+$('resetCfg').onclick = e => { e.preventDefault(); view('Cfg'); };
+$('go').onclick = async () => {
+  $('loginErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value });
+  if (error) { $('loginErr').textContent = error.message; return; }
+  $('pw').value = ''; start();
+};
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
+$('out').onclick = async () => { await sb.auth.signOut(); start(); };
+$('refresh').onclick = load;
+$('bagSel').onchange = renderBags; $('restockLoc').onchange = renderRestock; $('printRestock').onclick = () => window.print(); $('range').onchange = render; $('acSel').onchange = render;
+
+async function fetchAll(table, cols, order) {
+  const out = []; const step = 1000;
+  for (let from = 0; ; from += step) {
+    let q = sb.from(table).select(cols).range(from, from + step - 1);
+    if (order) q = q.order(order, { ascending: false });
+    const { data, error } = await q;
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < step) break;
+  }
+  return out;
+}
+
+async function load() {
+  $('dashErr').textContent = 'Loading...';
+  try {
+    const [log, items, staff, ac] = await Promise.all([
+      fetchAll('checkout_log', 'id,scanned_at,call_number,aircraft,item_name,lot,expiration_date,expiry_status,mission_number,action', 'scanned_at'),
+      fetchAll('items', 'name,sub_container,par_level,earliest_expiration'),
+      fetchAll('staff', 'call_number,name'),
+      fetchAll('aircraft', 'tail')
+    ]);
+    try { COUNTS = await fetchAll('inventory_counts', 'counted_at,session_id,location,item_name,qty,earliest_expiration,expired_count,soon_count', 'counted_at'); } catch (e) { COUNTS = []; }
+    try { const cs = await sb.rpc('closet_stock'); CLOSETNOW = (!cs.error && cs.data) ? new Map(cs.data.map(r => [r.item_name, +r.on_hand])) : new Map(); } catch (e) { CLOSETNOW = new Map(); }
+    try { const ba = await sb.from('base_assignment').select('base,aircraft'); BASEASG = ba.data || []; } catch (e) { BASEASG = []; }
+    try { const k = await sb.from('kits').select('name,barcode,location,updated_at').order('name'); KITS = k.data || []; const m = await sb.from('kit_transfers').select('kit_name,from_loc,to_loc,call_number,moved_at').order('moved_at', { ascending:false }).limit(30); KMOVES = m.data || []; } catch (e) { KITS = []; KMOVES = []; }
+    try { const a = await sb.from('assets').select('asset_type,serial,barcode,location,status,updated_at,last_pm').order('asset_type'); ASSETS = a.data || []; const mn = await sb.from('asset_minimums').select('asset_type,location,min_qty'); ASSETMIN = mn.data || []; const sw = await sb.from('swaps').select('from_loc,to_loc,call_number,moved_at,moved,left_behind').order('moved_at', { ascending:false }).limit(20); SWAPS = sw.data || []; } catch (e) { ASSETS = []; ASSETMIN = []; SWAPS = []; }
+    try { BATCHES = (await fetchAll('batches', 'item_name,manufacturer,lot,expiration,qty,location,status')).filter(b => b.status === 'active'); } catch (e) { BATCHES = []; }
+    LOG = log; ITEMS = items; STAFF = {}; staff.forEach(s => STAFF[s.call_number] = s.name);
+    const sel = $('acSel'), cur = sel.value;
+    sel.innerHTML = '<option value="">All aircraft</option>' + ac.map(a => '<option>' + esc(a.tail) + '</option>').join('');
+    sel.value = cur;
+    $('dashErr').textContent = '';
+    render(); renderBags(); renderExpiry(); renderRestock(); if ($('lotQ').value) lotSearch();
+  } catch (e) { $('dashErr').textContent = 'Could not load: ' + (e.message || e) + '. If this says permission denied, run the dashboard SQL first.'; }
+}
+
+function bars(map, color) {
+  const rows = [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+  if (!rows.length) return '<div class="muted">Nothing yet</div>';
+  const max = rows[0][1];
+  return rows.map(([n, c]) => '<div class="bar"><div class="lbl" title="' + esc(n) + '">' + esc(n) + '</div><div class="trk"><div class="fill" style="width:' + (c / max * 100) + '%;background:' + color + '"></div></div><div class="num">' + c + '</div></div>').join('');
+}
+
+function latestCount(loc) {
+  const rows = COUNTS.filter(c => c.location === loc); if (!rows.length) return null;
+  const at = rows.reduce((m, c) => c.counted_at > m ? c.counted_at : m, '');
+  const mine = rows.filter(c => c.counted_at.slice(0, 19) === at.slice(0, 19) || c.session_id === rows.find(r => r.counted_at === at).session_id);
+  const map = new Map(); mine.forEach(c => map.set(c.item_name, c)); return { at, map };
+}
+
+
+/* ---------- Expiring in 30 / 60 / 90 days, and restock ---------- */
+const LOC_NAME = { 'NORTH-STORE':'North stock room', 'SOUTH-STORE':'South stock room', 'CLOSET':'Closet', NORTH:'North', SOUTH:'South' };
+const locName = l => LOC_NAME[l] || l;
+function daysUntil(d) { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(d + 'T00:00:00') - t) / 864e5); }
+function latestPerItemLoc() {   // latest count for each item at each place
+  const m = new Map();
+  COUNTS.forEach(c => { const k = c.location + '|' + c.item_name; const o = m.get(k); if (!o || c.counted_at > o.counted_at) m.set(k, c); });
+  return [...m.values()];
+}
+function renderExpiry() {
+  const rows = [], seen = new Set();
+  const lots = new Map();
+  BATCHES.forEach(b => { if (!b.expiration || !(b.qty > 0)) return; const k = b.item_name + '|' + b.lot + '|' + b.expiration; const o = lots.get(k) || { name: b.item_name, exp: b.expiration, src: 'lot ' + (b.lot || '?'), where: [] }; o.where.push(locName(b.location) + ' ' + b.qty); lots.set(k, o); seen.add(b.item_name); });
+  lots.forEach(o => rows.push({ name: o.name, exp: o.exp, src: o.src, where: o.where.join(', ') }));
+  latestPerItemLoc().forEach(c => { if (c.earliest_expiration) { rows.push({ name: c.item_name, exp: c.earliest_expiration, src: 'count', where: locName(c.location) + ' ' + c.qty }); seen.add(c.item_name); } });
+  ITEMS.forEach(i => { if (i.earliest_expiration && !seen.has(i.name)) rows.push({ name: i.name, exp: String(i.earliest_expiration).slice(0, 10), src: 'date on file, not counted', where: '' }); });
+  const bands = [['Expired', r => r.d < 0, 't-expired_swap'], ['Within 30 days', r => r.d >= 0 && r.d <= 30, 't-expired_swap'], ['31 to 60 days', r => r.d > 30 && r.d <= 60, 't-damaged'], ['61 to 90 days', r => r.d > 60 && r.d <= 90, 't-returned']];
+  rows.forEach(r => r.d = daysUntil(r.exp)); rows.sort((a, b) => a.d - b.d || a.name.localeCompare(b.name));
+  $('expTiles').innerHTML = bands.map(b => '<div class="tile"><b>' + rows.filter(b[1]).length + '</b><span>' + b[0] + '</span></div>').join('');
+  $('expBands').innerHTML = bands.map(b => { const rs = rows.filter(b[1]); return rs.length ? '<h3 style="margin:12px 0 4px;font-size:15px"><span class="tag ' + b[2] + '">' + b[0] + '</span> ' + rs.length + '</h3><div class="scroll"><table><tr><th>Item</th><th>Source</th><th>Where / how many</th><th>Expires</th></tr>' +
+    rs.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.src) + '</td><td>' + esc(r.where) + '</td><td>' + esc(r.exp.slice(5, 7) + '/' + r.exp.slice(0, 4)) + '</td></tr>').join('') + '</table></div>' : ''; }).join('') || '';
+  const none = !rows.some(r => r.d <= 90);
+  $('expNote').textContent = (none ? 'Nothing expired or expiring in the next 90 days. ' : '') + 'Labels show the month only, so an item counts as expiring on the last day of that month.' + (BATCHES.length ? '' : ' Lot expiration records could not be read here, so this list uses counts and item records only.');
+}
+function restockLocs() {
+  const locs = [...new Set(COUNTS.map(c => c.location))].sort(), stores = locs.filter(l => /-STORE$/.test(l));
+  const cur = $('restockLoc').value;
+  $('restockLoc').innerHTML = (stores.length > 1 ? '<option value="STORES">All stock rooms added together</option>' : '') + locs.map(l => '<option value="' + esc(l) + '">' + esc(locName(l)) + '</option>').join('');
+  if (cur && [...$('restockLoc').options].some(o => o.value === cur)) $('restockLoc').value = cur;
+}
+function renderRestock() {
+  restockLocs();
+  const sel = $('restockLoc').value; if (!sel) { $('restock').innerHTML = '<div class="muted">No counts yet. Use INVENTORY on the scan screen.</div>'; return; }
+  const inScope = l => sel === 'STORES' ? /-STORE$/.test(l) : l === sel;
+  const tot = new Map();
+  latestPerItemLoc().forEach(c => { if (inScope(c.location)) tot.set(c.item_name, (tot.get(c.item_name) || 0) + (+c.qty || 0)); });
+  const withPar = ITEMS.filter(i => i.par_level != null && i.par_level !== '');
+  const low = withPar.filter(i => tot.has(i.name) && tot.get(i.name) < +i.par_level).sort((a, b) => (a.sub_container || '').localeCompare(b.sub_container || '') || a.name.localeCompare(b.name));
+  const uncounted = withPar.filter(i => !tot.has(i.name)).length;
+  $('restock').innerHTML = '<div class="muted" style="font-size:13px;margin-bottom:6px">' + low.length + ' below par, ' + (tot.size - low.length) + ' at or above par, ' + uncounted + ' not counted here yet. Need = par minus the latest count. Counts saved before the Dec 7 update can be partial, so recount before ordering.</div>' +
+    (low.length ? '<div class="scroll"><table><tr><th>Item</th><th>Section</th><th class="n">Par</th><th class="n">Counted</th><th class="n">Need</th></tr>' + low.map(i => '<tr><td>' + esc(i.name) + '</td><td>' + esc(i.sub_container || '') + '</td><td class="n">' + esc(i.par_level) + '</td><td class="n">' + tot.get(i.name) + '</td><td class="n"><b>' + (+i.par_level - tot.get(i.name)) + '</b></td></tr>').join('') + '</table></div>' : '<div class="muted">Nothing counted is below par.</div>');
+}
+
+
+function colChart(cols, n1, n2) {
+  const W = 640, H = 220, L = 34, B = 34, T = 12, w = W - L - 8, h = H - B - T;
+  const max = Math.max(1, ...cols.map(c => c.parts.reduce((a, p) => a + p.v, 0)));
+  const step = Math.max(1, Math.ceil(max / 4)), top = step * 4;
+  const bw = Math.min(34, w / cols.length * .7), gap = w / cols.length;
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const y = T + h - (i * step / top) * h; g += '<line x1="' + L + '" x2="' + (W - 8) + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="var(--muted)">' + (i * step) + '</text>'; }
+  cols.forEach((c, i) => {
+    const x = L + i * gap + (gap - bw) / 2; let y = T + h;
+    c.parts.forEach(p => { if (!p.v) return; const ph = p.v / top * h; y -= ph; g += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + ph + '" fill="' + p.c + '" rx="2"><title>' + esc(c.label) + ': ' + p.v + '</title></rect>'; });
+    g += '<text x="' + (x + bw / 2) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="' + (cols.length > 12 ? 9 : 11) + '" fill="var(--muted)">' + esc(c.label) + '</text>';
+  });
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto" role="img">' + g + '</svg>';
+}
+let BATCHES = [];
+function bstat(exp) {
+  if (!exp) return ['none', 'No date'];
+  const d = (new Date(exp + 'T23:59:59') - Date.now()) / 864e5;
+  return d < 0 ? ['bad', 'EXPIRED'] : d <= 30 ? ['bad', '30 days'] : d <= 60 ? ['warn', '60 days'] : d <= 90 ? ['warn', '90 days'] : ['ok', 'OK'];
+}
+function renderBags() {
+  const sel = $('bagSel'), cur = sel.value;
+  const locs = [...new Set(BATCHES.map(b => b.location))].sort();
+  sel.innerHTML = '<option value="">All locations</option>' + locs.map(l => '<option>' + esc(l) + '</option>').join(''); sel.value = cur;
+  const all = BATCHES, rows = cur ? all.filter(b => b.location === cur) : all;
+  const vials = r => r.reduce((a, b) => a + b.qty, 0);
+  const cnt = k => vials(rows.filter(b => bstat(b.expiration)[1] === k));
+  const exp = cnt('EXPIRED'), soon = cnt('30 days') + cnt('60 days') + cnt('90 days');
+  $('bagTiles').innerHTML = '<div class="tile on"><b>' + rows.length + '</b><span>batches</span></div><div class="tile used"><b>' + vials(rows) + '</b><span>units on record</span></div><div class="tile swap"><b>' + exp + '</b><span>expired</span></div><div class="tile"><b style="color:var(--warn)">' + soon + '</b><span>expire within 90 days</span></div>';
+  // expiring by month chart: expired + next 18 months
+  const now = new Date(), cols = [{ label: 'Expired', parts: [{ v: exp, c: 'var(--swap)' }] }];
+  for (let i = 0; i < 18; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1), key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    const v = vials(rows.filter(b => b.expiration && b.expiration.slice(0, 7) === key && bstat(b.expiration)[1] !== 'EXPIRED'));
+    cols.push({ label: d.toLocaleString('en', { month: 'short' }) + ' ' + String(d.getFullYear()).slice(2), parts: [{ v, c: i < 3 ? 'var(--warn)' : 'var(--used)' }] });
+  }
+  $('expChart').innerHTML = '<div class="muted" style="font-size:13px">Units expiring by month</div>' + colChart(cols);
+  const order = { bad: 0, warn: 1, none: 2, ok: 3 };
+  const sorted = rows.slice().sort((a, b) => (order[bstat(a.expiration)[0]] - order[bstat(b.expiration)[0]]) || (a.expiration || '').localeCompare(b.expiration || '') || a.item_name.localeCompare(b.item_name));
+  $('bagTbl').innerHTML = '<tr><th>Where</th><th>Item</th><th>Lot</th><th>Expires</th><th class="n">Qty</th><th>Status</th></tr>' + (sorted.map(b => { const st = bstat(b.expiration); return '<tr><td>' + esc(b.location) + '</td><td>' + esc(b.item_name) + '</td><td>' + esc(b.lot || '') + '</td><td>' + esc(b.expiration || '') + '</td><td class="n">' + b.qty + '</td><td><span class="tag" style="' + (st[0] === 'bad' ? 'background:var(--badbg);color:var(--swap)' : st[0] === 'warn' ? 'background:var(--warnbg);color:var(--warn)' : 'background:var(--bg);color:var(--used)') + '">' + st[1] + '</span></td></tr>'; }).join('') || '<tr><td class="muted">No batches yet</td></tr>');
+}
+
+function render() {
+  const days = +$('range').value, ac = $('acSel').value;
+  const since = days ? Date.now() - days * 864e5 : 0;
+  const rows = LOG.filter(r => new Date(r.scanned_at).getTime() >= since && (!ac || r.aircraft === ac));
+
+  // per aircraft
+  const tails = [...new Set(rows.map(r => r.aircraft))].sort();
+  const cards = (ac ? [ac] : [...new Set(LOG.map(r => r.aircraft))].sort((x, y) => (/^(NORTH|SOUTH)/.test(x) ? 1 : 0) - (/^(NORTH|SOUTH)/.test(y) ? 1 : 0) || x.localeCompare(y))).map(t => {
+    const r = rows.filter(x => x.aircraft === t);
+    const on = r.filter(x => x.action === 'checkout').length, used = r.filter(x => x.action === 'used').length, swap = r.filter(x => x.action === 'expired_swap').length, dmg = r.filter(x => x.action === 'damaged').length, ret = r.filter(x => x.action === 'returned').length, mis = r.filter(x => x.action === 'missing').length;
+    const cnt = latestCount(t);
+    const net = new Map();
+    let netTotal = on - used - swap - dmg - ret - mis, note = '';
+    if (cnt) {                                   // a monthly count is the truth; add what happened after it
+      cnt.map.forEach((c, n) => net.set(n, c.qty));
+      LOG.filter(x => x.aircraft === t && x.scanned_at > cnt.at).forEach(x => net.set(x.item_name, Math.max(0, (net.get(x.item_name) || 0) + (x.action === 'checkout' ? 1 : -1))));
+      netTotal = [...net.values()].reduce((a, b) => a + b, 0);
+      note = '<div class="muted" style="font-size:13px;margin-bottom:6px">Counted ' + new Date(cnt.at).toLocaleDateString([], { month:'short', day:'numeric' }) + ', plus scans since</div>';
+    } else r.forEach(x => net.set(x.item_name, (net.get(x.item_name) || 0) + (x.action === 'checkout' ? 1 : -1)));
+    const board = [...net.entries()].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]);
+    return '<div class="card"><h2>' + (t === 'NORTH' || t === 'SOUTH' || /^(NORTH|SOUTH)-/.test(t) ? '' : '<img class="acimg" src="trauma-star.jpg" alt="">') + esc(t) + (t === 'NORTH' || t === 'SOUTH' ? ' medication bag' : /-STORE$/.test(t) ? ' (supply storage)' : /^(NORTH|SOUTH)-/.test(t) ? ' bag' : '') + '</h2><div class="tiles">' +
+      '<div class="tile on"><b>' + on + '</b><span>Added</span></div>' +
+      '<div class="tile used"><b>' + used + '</b><span>Used</span></div>' +
+      '<div class="tile swap"><b>' + swap + '</b><span>Expired</span></div>' +
+      '<div class="tile"><b>' + dmg + '</b><span>Damaged</span></div>' +
+      '<div class="tile"><b>' + ret + '</b><span>Returned</span></div>' +
+      '<div class="tile"><b>' + mis + '</b><span>Missing</span></div>' +
+      '<div class="tile"><b>' + netTotal + '</b><span>On board</span></div></div>' + note +
+      '<details><summary>On board by item (' + board.length + ')</summary>' +
+      (board.length ? '<table>' + board.map(([n, c]) => '<tr><td>' + esc(n) + '</td><td class="n">' + c + '</td></tr>').join('') + '</table>' : '<div class="muted">Nothing</div>') + '</details></div>';
+  });
+  $('acCards').innerHTML = cards.join('') || '<div class="card muted">No scans in this range.</div>';
+
+  const used = new Map(), swap = new Map();
+  rows.forEach(r => { if (r.action === 'used') used.set(r.item_name, (used.get(r.item_name) || 0) + 1); if (r.action === 'expired_swap') swap.set(r.item_name, (swap.get(r.item_name) || 0) + 1); });
+  $('topUsed').innerHTML = bars(used, 'var(--used)');
+  $('topSwap').innerHTML = bars(swap, 'var(--swap)');
+
+  // daily (last 14 days of range)
+  const d = new Map();
+  rows.forEach(r => { const k = r.scanned_at.slice(0, 10); const o = d.get(k) || { on: 0, off: 0 }; if (r.action === 'checkout') o.on++; else o.off++; d.set(k, o); });
+  const dr = [...d.entries()].sort().slice(-14);
+  const dmax = Math.max(1, ...dr.map(e => e[1].on + e[1].off));
+  $('daily').innerHTML = dr.length ? colChart(dr.map(([k, o]) => ({ label: k.slice(5), parts: [{ v: o.on, c: 'var(--on)' }, { v: o.off, c: 'var(--used)' }] })), 'Added to aircraft', 'Removed / used') : '<div class="muted">Nothing yet</div>';
+
+  const cc = latestCount('CLOSET');
+  if (!cc) $('belowPar').innerHTML = '<div class="muted">No closet count yet. Use INVENTORY on the scan screen and choose CLOSET.</div>';
+  else {
+    const low = ITEMS.filter(i => i.par_level != null && i.par_level !== '' && ((CLOSETNOW.has(i.name) ? CLOSETNOW.get(i.name) : (cc.map.get(i.name) || { qty: 0 }).qty) < +i.par_level) && cc.map.has(i.name));
+    $('belowPar').innerHTML = '<div class="muted" style="font-size:13px;margin-bottom:6px">Counted ' + new Date(cc.at).toLocaleDateString([], { month:'short', day:'numeric', year:'numeric' }) + ', less what has gone onto aircraft since. Items counted that day only.</div>' +
+      (low.length ? '<div class="scroll"><table><tr><th>Item</th><th class="n">In closet</th><th class="n">Par</th></tr>' + low.map(i => '<tr><td>' + esc(i.name) + '</td><td class="n">' + (CLOSETNOW.has(i.name) ? CLOSETNOW.get(i.name) : cc.map.get(i.name).qty) + '</td><td class="n">' + esc(i.par_level) + '</td></tr>').join('') + '</table></div>' : '<div class="muted">Nothing below par.</div>');
+  }
+
+  // expiring on the shelf (items.earliest_expiration)
+  const today = new Date().toISOString().slice(0, 10);
+  const in60 = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10), in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), in60b = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
+  const exp = ITEMS.filter(i => i.earliest_expiration && i.earliest_expiration <= in60).sort((a, b) => a.earliest_expiration.localeCompare(b.earliest_expiration));
+  $('expTbl').innerHTML = exp.length ? '<tr><th>Item</th><th>Where</th><th>Expires</th></tr>' + exp.map(i =>
+    '<tr><td>' + esc(i.name) + '</td><td>' + esc(i.sub_container || '') + '</td><td>' + esc(i.earliest_expiration) + (i.earliest_expiration < today ? ' <span class="tag t-expired_swap">EXPIRED</span>' : i.earliest_expiration <= in30 ? ' <span class="tag t-expired_swap">1 month</span>' : i.earliest_expiration <= in60b ? ' <span class="tag t-damaged">2 months</span>' : ' <span class="tag t-returned">3 months</span>') + '</td></tr>').join('')
+    : '<tr><td class="muted">Nothing expiring in the next 3 months</td></tr>';
+
+  $('kitAsg').innerHTML = BASEASG.length ? BASEASG.map(b => '<b>' + esc(b.base.charAt(0) + b.base.slice(1).toLowerCase()) + '</b> is on <b>' + esc(b.aircraft) + '</b>').join(' &middot; ') : '';
+  $('kitTbl').innerHTML = KITS.length ? '<tr><th>Kit</th><th>Where it is</th><th>Code</th><th>Last moved</th></tr>' + KITS.map(k => '<tr><td>' + esc(k.name) + '</td><td>' + esc(k.location) + '</td><td>' + esc(k.barcode) + '</td><td>' + new Date(k.updated_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td></tr>').join('') : '<tr><td class="muted">No kits registered yet</td></tr>';
+  $('kitMoves').innerHTML = KMOVES.length ? '<tr><th>When</th><th>Kit</th><th>From</th><th>To</th><th>Who</th></tr>' + KMOVES.map(m => '<tr><td>' + new Date(m.moved_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(m.kit_name) + '</td><td>' + esc(m.from_loc) + '</td><td>' + esc(m.to_loc) + '</td><td>' + esc(STAFF[m.call_number] || m.call_number) + '</td></tr>').join('') : '<tr><td class="muted">No kit moves yet</td></tr>';
+  const aTypes = [...new Set(ASSETS.map(a => a.asset_type).concat(ASSETMIN.map(m => m.asset_type)))].sort();
+  const aLocs = [...new Set(ASSETS.map(a => a.location).concat(ASSETMIN.map(m => m.location)))].sort();
+  $('astSum').innerHTML = aTypes.length ? '<tr><th>Asset</th>' + aLocs.map(l => '<th class="n">' + esc(l) + '</th>').join('') + '</tr>' + aTypes.map(t => '<tr><td>' + esc(t) + '</td>' + aLocs.map(l => {
+      const have = ASSETS.filter(a => a.asset_type === t && a.location === l && a.status === 'operational').length, mn = ASSETMIN.find(m => m.asset_type === t && m.location === l);
+      return '<td class="n">' + have + (mn ? ' / ' + mn.min_qty + (have < mn.min_qty ? ' <span class="tag t-expired_swap">SHORT</span>' : '') : '') + '</td>'; }).join('') + '</tr>').join('') : '<tr><td class="muted">No assets registered yet</td></tr>';
+  $('astTbl').innerHTML = ASSETS.length ? '<tr><th>Asset</th><th>Where</th><th>Status</th><th>Code</th><th>Annual PM due</th></tr>' + ASSETS.map(a => '<tr><td>' + esc(a.asset_type + (a.serial ? ' ' + a.serial : '')) + '</td><td>' + esc(a.location) + '</td><td>' + (a.status === 'operational' ? 'Operational' : '<span class="tag t-expired_swap">' + esc(a.status.replace('_', ' ')) + '</span>') + '</td><td>' + esc(a.barcode) + '</td><td>' + pmCell(a.last_pm) + '</td></tr>').join('') : '<tr><td class="muted">None yet</td></tr>';
+  $('swapTbl').innerHTML = SWAPS.length ? '<tr><th>When</th><th>From</th><th>To</th><th>Who</th><th>Moved</th><th>Left behind</th></tr>' + SWAPS.map(w => '<tr><td>' + new Date(w.moved_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(w.from_loc) + '</td><td>' + esc(w.to_loc) + '</td><td>' + esc(STAFF[w.call_number] || w.call_number) + '</td><td>' + (w.moved || []).length + '</td><td>' + ((w.left_behind || []).length ? '<span class="tag t-expired_swap">' + esc(w.left_behind.join(', ')) + '</span>' : '') + '</td></tr>').join('') : '<tr><td class="muted">No swaps yet</td></tr>';
+  // recent
+  $('recent').innerHTML = '<tr><th>When</th><th>Aircraft</th><th>Item</th><th>What</th><th>Expires</th><th>Who</th></tr>' +
+    rows.slice(0, 40).map(r => '<tr><td>' + new Date(r.scanned_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(r.aircraft) + '</td><td>' + esc(r.item_name) +
+      '</td><td><span class="tag t-' + esc(r.action) + '">' + esc(LABEL[r.action] || r.action) + '</span></td><td>' + esc(r.expiration_date || '') + '</td><td>' + esc(STAFF[r.call_number] || r.call_number) + '</td></tr>').join('');
+}
+
+function lotSearch() {
+  const q = $('lotQ').value.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\s]/g, '').toUpperCase();
+  if (!q) { $('lotSum').textContent = ''; $('lotTbl').innerHTML = ''; return; }
+  const hits = LOG.filter(r => r.lot && String(r.lot).toUpperCase().replace(/\s/g, '').includes(q)).sort((a, b) => a.scanned_at < b.scanned_at ? 1 : -1);
+  if (!hits.length) { $('lotSum').textContent = 'No scans found with lot "' + q + '".'; $('lotTbl').innerHTML = ''; return; }
+  const added = hits.filter(r => r.action === 'checkout'), by = {};
+  added.forEach(r => by[r.aircraft] = (by[r.aircraft] || 0) + 1);
+  const lots = [...new Set(hits.map(r => r.lot))], items = [...new Set(hits.map(r => r.item_name))];
+  $('lotSum').innerHTML = '<b>' + hits.length + '</b> scans &middot; lot' + (lots.length > 1 ? 's' : '') + ' ' + esc(lots.join(', ')) + ' &middot; ' + esc(items.join(', ')) +
+    '<br>Put on: ' + (Object.keys(by).length ? Object.entries(by).map(([k, v]) => esc(k) + ' ' + v).join(', ') : 'none recorded');
+  $('lotTbl').innerHTML = '<tr><th>When</th><th>Where</th><th>Item</th><th>Lot</th><th>What</th><th>Expires</th><th>Who</th></tr>' + hits.slice(0, 200).map(r => '<tr><td>' + new Date(r.scanned_at).toLocaleString([], { month:'short', day:'numeric', year:'2-digit', hour:'2-digit', minute:'2-digit' }) + '</td><td>' + esc(r.aircraft) + '</td><td>' + esc(r.item_name) + '</td><td>' + esc(r.lot) + '</td><td><span class="tag t-' + esc(r.action) + '">' + esc(LABEL[r.action] || r.action) + '</span></td><td>' + esc(r.expiration_date || '') + '</td><td>' + esc(STAFF[r.call_number] || r.call_number) + '</td></tr>').join('');
+}
+$('lotGo').onclick = lotSearch;
+$('lotQ').addEventListener('keydown', e => { if (e.key === 'Enter') lotSearch(); });
+
+start();
+</script>
+</body>
+</html>

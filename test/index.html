@@ -1,0 +1,1268 @@
+<!doctype html>
+<html lang="en">
+<head><script>(function(){var P="T:",g=Storage.prototype.getItem,s=Storage.prototype.setItem,r=Storage.prototype.removeItem;Storage.prototype.getItem=function(k){return g.call(this,P+k)};Storage.prototype.setItem=function(k,v){return s.call(this,P+k,v)};Storage.prototype.removeItem=function(k){return r.call(this,P+k)};try{if(!g.call(localStorage,P+"cfg"))s.call(localStorage,P+"cfg",JSON.stringify({url:"https://htruqxptibogqgthlhdf.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh0cnVxeHB0aWJvZ3FndGhsaGRmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2ODE1NDUsImV4cCI6MjExMjI1NzU0NX0.qnoiVHLxFe8lQSPx_SJOgCBiH1d6QNL-ga3LxbmfekE"}))}catch(e){}document.addEventListener("DOMContentLoaded",function(){var b=document.createElement("div");b.textContent="TEST SYSTEM - practice data only - not the real inventory";b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#c00;color:#fff;font:700 13px/22px sans-serif;text-align:center;pointer-events:none";document.body.appendChild(b);document.body.style.paddingTop="22px";document.title="TEST - "+document.title});})();</script>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Supply Scanner">
+<title>Supply Scanner</title>
+<style>
+  :root {
+    --bg:#f4f6f8; --card:#fff; --ink:#14202b; --muted:#5d6b78; --line:#d9e0e6;
+    --brand:#0b3d6b; --ok:#1b7f3b; --okbg:#e3f4e8; --warn:#8a5a00; --warnbg:#fff1c9; --bad:#b3261e; --badbg:#fde4e2;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:linear-gradient(rgba(244,246,248,.9),rgba(244,246,248,.9)), url(trauma-star.jpg) center/cover fixed no-repeat; color:var(--ink); }
+  header { background:var(--brand); color:#fff; padding:10px 16px; display:flex; align-items:center; gap:12px; }
+  .logo { height:54px; width:auto; border-radius:8px; border:1px solid rgba(255,255,255,.35); }
+  header h1 { font-size:19px; margin:0; flex:1; }
+  header .who { font-size:15px; opacity:.95; }
+  button { font:inherit; font-size:20px; font-weight:600; border:0; border-radius:12px; padding:18px 24px; min-height:58px; background:var(--brand); color:#fff; cursor:pointer; }
+  button.ghost { background:transparent; border:1px solid rgba(255,255,255,.6); padding:10px 16px; min-height:0; font-size:16px; }
+  button.light { background:#e8eef3; color:var(--ink); }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  label { display:block; font-size:14px; color:var(--muted); margin-bottom:6px; }
+  input[type=text], input[type=date], input[type=password] { width:100%; font:inherit; padding:14px; border:2px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+  input:focus { outline:none; border-color:var(--brand); }
+  .big { font-size:28px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .ac { flex:1; min-width:110px; font-size:28px; font-weight:800; padding:24px 16px; min-height:84px; background:#e8eef3; color:var(--ink); }
+  .ac.on { background:var(--brand); color:#fff; }
+  .ac.base.north, .ac.base.south { color:#fff; min-height:150px; font-size:34px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
+  .ac.base.north { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(images-5.jpeg) center/cover; }
+  .ac.base.south { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(images-4.jpeg) center/cover; }
+  .ac.base.store { background:#1b3b5a; color:#fff; min-height:110px; border:4px solid transparent; }
+  .ac.base.store.on { border-color:#ffd54a; }
+  .ac.base.north.on, .ac.base.south.on { border-color:#ffd54a; }
+  .ac.pic { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(trauma-star.jpg) center/cover; color:#fff; min-height:110px; font-size:40px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
+  .ac.pic.on { background:linear-gradient(rgba(11,61,107,.12),rgba(11,61,107,.12)), url(trauma-star.jpg) center/cover; border-color:#ffd54a; }
+  .ac.base { font-size:24px; letter-spacing:.04em; }
+  .rsel { font-size:18px; padding:8px; border-radius:8px; margin-right:8px; }
+  .homebtn { display:block; width:100%; min-height:170px; margin-top:14px; font-size:40px; font-weight:900; letter-spacing:.04em; border-radius:18px; color:#fff; }
+  .homebtn small { display:block; font-size:18px; font-weight:500; letter-spacing:0; margin-top:8px; opacity:.95; }
+  #modeRow .mode { font-size:clamp(12px,1.9vw,19px); padding:20px 4px; min-width:0; white-space:nowrap; overflow:hidden; letter-spacing:-.2px; }
+  .ac.mode.off { background:#7a2e0e; color:#fff; }
+  #banner { border-radius:14px; padding:16px; margin-bottom:14px; border:2px solid var(--line); background:var(--card); }
+  #banner.ok { background:var(--okbg); border-color:var(--ok); }
+  #banner.expiring_30, #banner.expiring_60, #banner.expiring_90 { background:var(--warnbg); border-color:var(--warn); }
+  #banner.expired { background:var(--badbg); border-color:var(--bad); }
+  #banner.unknown { background:#eef1f4; border-color:#9aa7b3; }
+  #banner .flag { font-weight:800; letter-spacing:.04em; font-size:15px; }
+  #banner.expired .flag { color:var(--bad); } #banner.expiring_30 .flag, #banner.expiring_60 .flag, #banner.expiring_90 .flag { color:var(--warn); } #banner.ok .flag { color:var(--ok); }
+  #banner .name { font-size:24px; font-weight:700; margin:4px 0; }
+  #banner .meta { color:var(--muted); font-size:15px; }
+  #banner .goesto { font-size:85px; line-height:1.05; font-weight:800; margin:8px 0; }
+  #banner .goesto span { display:block; font-size:17px; font-weight:700; letter-spacing:.06em; color:var(--muted); }
+  #banner .exp { font-size:26px; font-weight:800; margin-bottom:4px; }
+  .ac.mode.inv { background:#1b5e3b; color:#fff; }
+  #invList { list-style:none; margin:0; padding:0; }
+  #invList li { display:flex; gap:8px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  #invList .nm { flex:1; min-width:0; } #invList .nm small { display:block; color:var(--muted); }
+  #invList .qty { width:76px; text-align:center; font-size:22px; font-weight:700; padding:8px; border:2px solid var(--line); border-radius:10px; }
+  #invList .stp { padding:10px 16px; font-size:22px; font-weight:700; }
+  #invList .low { color:var(--bad); font-weight:700; font-size:13px; }
+  #basket { list-style:none; margin:0; padding:0; }
+  #basket li { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+  #basket li:last-child { border-bottom:0; }
+  #basket .n { font-weight:700; }
+  button.del { padding:6px 12px; min-width:44px; color:#b00020; font-weight:700; }
+  #basket li { align-items:center; }
+  .status { font-size:14px; color:var(--muted); display:flex; gap:14px; flex-wrap:wrap; justify-content:space-between; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:99px; background:#e8eef3; font-size:13px; }
+  .pill.bad { background:var(--badbg); color:var(--bad); } .pill.warn { background:var(--warnbg); color:var(--warn); } .pill.ok { background:var(--okbg); color:var(--ok); }
+  .hidden { display:none !important; }
+  #modal { position:fixed; inset:0; background:rgba(10,20,30,.55); display:flex; align-items:flex-end; justify-content:center; z-index:10; }
+  #modal .sheet { background:#fff; width:100%; max-width:760px; max-height:85vh; border-radius:18px 18px 0 0; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  #learnList { overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  #learnList button { display:block; width:100%; text-align:left; background:#fff; color:var(--ink); border-radius:0; border-bottom:1px solid var(--line); padding:12px; }
+  #learnList small { color:var(--muted); display:block; }
+  code { background:#eef1f4; padding:1px 6px; border-radius:6px; word-break:break-all; }
+  .err { color:var(--bad); min-height:1.4em; margin-top:8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <img class="logo" src="trauma-star.jpg" alt="Trauma Star">
+  <h1>Trauma Star Supply Scanner</h1>
+  <span class="who" id="who"></span>
+  <button class="ghost hidden" id="signOutBtn">Sign out</button>
+</header>
+
+<main>
+
+  <!-- First-time setup on a device -->
+  <section id="screenConfig" class="hidden">
+    <div class="card">
+      <h2 style="margin-top:0">First-time setup</h2>
+      <p>Paste the two values from Supabase: <b>Project Settings &rarr; API</b>. Use the Project URL and the public (anon / publishable) key. Never the secret or service key.</p>
+      <label for="cfgUrl">Project URL</label>
+      <input type="text" id="cfgUrl" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off">
+      <div style="height:12px"></div>
+      <label for="cfgKey">Public key</label>
+      <input type="text" id="cfgKey" placeholder="sb_publishable_... or eyJ..." autocomplete="off">
+      <div class="err" id="cfgErr"></div>
+      <button id="cfgSave" style="margin-top:8px">Save</button>
+    </div>
+  </section>
+
+  <!-- Sign in -->
+  <section id="screenSignIn" class="hidden">
+    <div class="card" style="text-align:center;background:rgba(255,255,255,.8)">
+      <h2 style="margin-top:0">Scan your badge to start</h2>
+      <p style="color:var(--muted)">Or type your employee H number (for example H47) and press Go.</p>
+      <div class="row">
+        <input type="text" id="signInput" class="big" style="flex:1" autocomplete="off" autocapitalize="characters" inputmode="text" placeholder="H number">
+        <button id="signGo" class="big">Go</button>
+      </div>
+      <div class="err" id="signErr"></div>
+    </div>
+  </section>
+
+  <!-- Scan -->
+  <section id="screenHome" class="hidden">
+    <div class="card" style="text-align:center">
+      <div style="font-size:26px;font-weight:800;margin-bottom:12px">What are you doing?</div>
+      <button class="homebtn" data-go="off" style="background:#b3261e;border-color:#b3261e">REMOVE<small>taking items OFF an aircraft or shelf</small></button>
+      <button class="homebtn" data-go="on" style="background:#1b7f3b;border-color:#1b7f3b">ADD<small>putting items ON an aircraft or shelf</small></button>
+      <button class="homebtn" data-go="inv" style="background:#0b3d6b;border-color:#0b3d6b">INVENTORY<small>counting what is there</small></button>
+      <button class="light" data-go="kit" style="margin-top:14px;font-size:20px;padding:16px 24px">Move a kit or equipment</button>
+    </div>
+  </section>
+
+  <section id="screenScan" class="hidden">
+    <div class="card">
+      <button class="light" id="menuBtn" style="margin-bottom:10px">&larr; MENU</button>
+      <div class="row" id="modeRow" style="margin-bottom:12px">
+        <button class="ac mode on" data-m="on">ADD</button>
+        <button class="ac mode" data-m="off">REMOVE</button>
+        <button class="ac mode" data-m="kit">MOVE A KIT</button>
+        <button class="ac mode" data-m="inv">INVENTORY</button>
+      </div>
+      <label id="acLabel">Which aircraft are these items going to?</label>
+      <div class="row" id="acRow"></div>
+      <div style="height:12px"></div>
+      <label for="mission">Mission number (optional)</label>
+      <input type="text" id="mission" autocomplete="off" placeholder="Leave blank if none">
+    </div>
+
+    <div class="card">
+      <label for="scanInput">Scan each item (one scan per item)</label>
+      <div id="runRow" class="hidden" style="margin-bottom:10px"><div style="font-weight:800;margin-bottom:6px">Reason for these scans (applies to every scan until you change it)</div><div class="row" id="runBtns"></div></div>
+      <input type="text" id="scanInput" class="big" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ready to scan">
+      <div class="err" id="scanErr"></div>
+    </div>
+
+    <div id="banner" class="hidden"></div>
+
+    <div class="card hidden" id="kitCard">
+      <b>Move a kit (bag or equipment set)</b>
+      <div id="toRow" class="hidden" style="margin-top:10px"></div>
+      <div id="kitInfo" style="margin-top:8px;font-size:18px">Scan the kit's barcode, pick where it is going above, then confirm.</div>
+      <div class="row" style="margin-top:10px;gap:8px"><button id="kitConfirm" class="hidden" style="flex:2;font-size:20px;padding:16px">CONFIRM MOVE</button><button class="light" id="kitNew" style="flex:1">Register a new kit</button><button class="light" id="assetNew" style="flex:1">Register an asset</button></div>
+      <div id="kitMsg" style="margin-top:8px"></div>
+    </div>
+    <div class="card hidden" id="invCard">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <b>Counted here</b><span id="invCount" class="pill">0 items</span>
+      </div>
+      <ul id="invList"></ul>
+      <div class="row" style="margin-top:12px">
+        <button class="light" id="invHand">Count by hand</button>
+        <button id="invFinish" style="flex:1">Done (counts save automatically)</button>
+        <button class="light" id="invClear">Start over</button>
+      </div>
+      <div id="invDone" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card" id="basketCard">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <b id="basketTitle">This checkout</b><span id="basketCount" class="pill">0 items</span>
+      </div>
+      <ul id="basket"></ul>
+    </div>
+  </section>
+
+  <div class="status" id="statusBar"></div>
+</main>
+
+<!-- Unknown barcode -->
+<div id="modal" class="hidden">
+  <div class="sheet">
+    <b id="modalTitle">New barcode. Which item is this?</b>
+    <div id="learnRawRow" style="font-size:14px;color:var(--muted)">Scan seen: <code id="learnRaw"></code></div>
+    <div id="learnWarn" style="font-size:15px;font-weight:700;color:var(--swap);margin-bottom:6px">Search first. The same product from another maker is probably already in the list. Pick it so both barcodes share one count.</div>
+    <input type="text" id="learnSearch" placeholder="Type to search the item list" autocomplete="off">
+    <div id="learnList"></div>
+    <button class="light" id="learnNew">Not in the list? Add as a new item</button>
+    <button class="light" id="learnCancel">Cancel</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.100.0/dist/umd/supabase.js"></script>
+<script>
+/* ---------- Settings ---------- */
+// Optional: paste the project URL and public key here so every device works without the setup screen.
+const CONFIG = { url: '', key: '' };
+const IDLE_MS = 120000;          // auto sign-out after 2 minutes with no activity
+const EXPIRING_DAYS = 30;
+const MONTH_END = true;          // true: an item expires at the END of the month on its label (labels show month only).
+                                 // false: use the exact day that is inside the barcode.
+
+/* ---------- Helpers ---------- */
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+
+/* ---------- GS1 parsing ---------- */
+const GS = '\u001d';
+const FIXED = { '00':18, '01':14, '02':14, '11':6, '12':6, '13':6, '15':6, '16':6, '17':6, '20':2 };
+const VAR = ['10', '21'];
+
+function gs1Date(s) {
+  if (!/^\d{6}$/.test(s)) return null;
+  const yy = +s.slice(0, 2), mm = +s.slice(2, 4); let dd = +s.slice(4, 6);
+  if (mm < 1 || mm > 12) return null;
+  const yyyy = 2000 + yy;
+  if (dd === 0) dd = new Date(yyyy, mm, 0).getDate();   // 00 = last day of month
+  return yyyy + '-' + pad(mm) + '-' + pad(dd);
+}
+
+function parseGS1(raw) {
+  const out = { gtin:null, lot:null, expiry:null };
+  let s = String(raw || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '').replace(/^\][A-Za-z]\d/, '').trim();   // also drop invisible direction marks the scanner can prepend   // drop symbology identifier like ]d2 or ]C1
+  if (!s) return out;
+  const fields = {};
+  if (s.indexOf('(') >= 0) {                                      // human readable: (01)...(17)...
+    const re = /\((\d{2,4})\)([^(]*)/g; let m;
+    while ((m = re.exec(s))) fields[m[1]] = m[2].replace(GS, '');
+  } else {
+    if (!/^01\d{14}/.test(s) && /^\d{14}(?:11|13|15|17|10)\d/.test(s)) s = '01' + s;   // "01" got dropped
+    if (!/^01\d{14}/.test(s)) return out;
+    let i = 0;
+    while (i < s.length) {
+      if (s[i] === GS) { i++; continue; }
+      const ai = s.slice(i, i + 2);
+      if (FIXED[ai]) { fields[ai] = s.slice(i + 2, i + 2 + FIXED[ai]); i += 2 + FIXED[ai]; }
+      else if (VAR.indexOf(ai) >= 0) {
+        let j = s.indexOf(GS, i + 2);
+        if (j < 0) {
+          // The scanner often drops the separator, so the lot can swallow an expiry (17YYMMDD) glued behind it.
+          const rest = s.slice(i + 2), yr = new Date().getFullYear() % 100;
+          let cut = -1;
+          for (let k = 4; k <= rest.length - 8; k++) {
+            if (rest.substr(k, 2) === '17' && gs1Date(rest.substr(k + 2, 6)) && +rest.substr(k + 2, 2) >= yr - 1 && +rest.substr(k + 2, 2) <= yr + 15) { cut = k; break; }
+          }
+          if (cut > 0) { fields[ai] = rest.slice(0, cut).slice(0, 20); fields['17'] = rest.substr(cut + 2, 6); i += 2 + cut + 8; continue; }
+          j = s.length;
+        }
+        fields[ai] = s.slice(i + 2, j).slice(0, 20); i = j;
+      } else break;
+    }
+  }
+  if (fields['01'] && /^\d{14}$/.test(fields['01'])) out.gtin = fields['01'];
+  if (fields['10']) out.lot = fields['10'];
+  if (fields['17']) out.expiry = gs1Date(fields['17']);
+  return out;
+}
+
+const normKey = code => { const p = parseGS1(code); return String(p.gtin || code || '').trim().replace(/^0+/, ''); };
+
+/* ---------- State ---------- */
+let sb = null;
+let sheetIdx = new Map();
+let invSid = null;           // id of the count in progress: every scan re-saves the same count (no Finish needed)
+function invRows() { return [...inv.entries()].map(([n, r]) => ({ item_name: n, qty: r.qty, earliest_expiration: r.exp, expired_count: r.expired, soon_count: r.soon })); }
+function invAutosave() {
+  if (!user || !selAircraft) return;
+  if (!inv.size && !invSid) return;
+  if (!invSid) invSid = (crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).padStart(12, '0').slice(-12));
+  const ops = LS.get('pendingOps', []).filter(o => !(o.fn === 'save_inventory_live' && o.args.p_session === invSid));   // only the newest version of this count waits in line
+  ops.push({ fn: 'save_inventory_live', args: { p_session: invSid, p_location: selAircraft, p_call: user.call, p_rows: invRows() } }); LS.set('pendingOps', ops); flush();
+  LS.set('invDraft', { sid: invSid, loc: selAircraft, call: user.call, t: Date.now(), rows: [...inv.entries()] });   // keeps the count on this device so an update, reload or mode change does not lose it
+}
+const INV_DRAFT_MAX_MS = 12 * 3600 * 1000;
+function invRestore() {   // pick up the count in progress after an update / reload / sign-out
+  if (mode !== 'inv' || !user || !selAircraft || inv.size) return;
+  const d = LS.get('invDraft', null);
+  if (!d || !d.sid || d.loc !== selAircraft || d.call !== user.call || !Array.isArray(d.rows) || !d.rows.length || Date.now() - d.t > INV_DRAFT_MAX_MS) return;
+  inv = new Map(d.rows); invSid = d.sid; renderInv();
+  const tm = new Date(d.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  $('invDone').textContent = 'Picked up your count at ' + selAircraft + ' from ' + tm + ' (' + inv.size + ' items). Tap Start over for a fresh count.';
+}
+function invDraftClear() { try { localStorage.removeItem('invDraft'); } catch (e) {} }
+let inv = new Map();       // inventory mode: item name -> { qty, exp, expired, soon }
+let invPick = false;
+let items = LS.get('items', []);
+let codes = LS.get('codes', []);   // manufacturer barcodes: { code, item_name, manufacturer }
+let aircraft = LS.get('aircraft', ['RR', 'FK', 'LK']);
+let index = new Map();
+let user = null;              // { call, name, verified }
+let selAircraft = null;
+let mode = 'on';   // 'on' = put on aircraft, 'off' = take off aircraft
+let basket = new Map();       // item name -> count
+let acPar = new Map();   // item name -> par for the selected aircraft
+let onboard = new Map(), onboardLoc = null;   // items aboard the selected aircraft/base now
+let closet = new Map();      // item name -> units left in the closet (from the last closet count)
+let lastScanId = null, lastScanAction = null;
+let runReason = 'used';       // reason applied to each REMOVE scan
+const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North', SOUTH:'South', 'NORTH-STORE':'North Stock Room', 'SOUTH-STORE':'South Stock Room', 'NORTH-AIRWAY':'North Airway Bag', 'NORTH-ICU':'North ICU Bag', 'NORTH-HANDTEVY':'North Handtevy Bag', 'SOUTH-AIRWAY':'South Airway Bag', 'SOUTH-ICU':'South ICU Bag', 'SOUTH-HANDTEVY':'South Handtevy Bag' };
+const REASONS = [['used','Used on patient'],['expired_swap','Expired'],['damaged','Damaged'],['returned','Returned'],['missing','Missing']];
+let scans = [];               // one entry per scan: { id, name }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+let lastItem = null;
+let idleTimer = null;
+let flushing = false;
+let pendingRaw = null;
+let lastRaw = '';
+
+/* ---------- Screens ---------- */
+function show(name) {
+  ['Config', 'SignIn', 'Home', 'Scan'].forEach(n => $('screen' + n).classList.toggle('hidden', n !== name));
+  $('signOutBtn').classList.toggle('hidden', name !== 'Scan' && name !== 'Home');
+  $('who').textContent = (name === 'Scan' || name === 'Home') && user ? user.name + ' (' + user.call + ')' : '';
+  setTimeout(() => {
+    if (name === 'SignIn') $('signInput').focus();
+    if (name === 'Scan' && $('modal').classList.contains('hidden')) $('scanInput').focus();
+  }, 50);
+}
+
+function status() {
+  const pend = LS.get('pending', []).length, rej = LS.get('rejected', []).length;
+  const online = navigator.onLine;
+  $('statusBar').innerHTML =
+    '<span>' + (online ? '<span class="pill ok">Online</span>' : '<span class="pill warn">Offline: scans are saved on this device</span>') + '</span>' +
+    '<span>' + (pend ? '<span class="pill warn">' + pend + ' waiting to upload</span> ' : '') +
+    (rej ? '<span class="pill bad">' + rej + ' rejected</span>' : '') + '</span>' +
+    '<span>' + items.length + ' items loaded &middot; version 2026-12-07 c<a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
+    (loadErr ? '<div style="flex-basis:100%;color:var(--bad)">' + esc(loadErr) + '</div>' : '');
+  const rl = $('reloadLink'); if (rl) rl.onclick = e => { e.preventDefault(); loadData(); };
+  const rs = $('resetLink'); if (rs) rs.onclick = e => { e.preventDefault(); try { localStorage.removeItem('cfg'); } catch (x) {} location.reload(); };
+}
+
+/* ---------- Data ---------- */
+function buildIndex() {
+  index = new Map();
+  sheetIdx = new Map();
+  items.forEach(it => { if (it.barcode) index.set(normKey(it.barcode), it); if (it.sheet_code) sheetIdx.set(String(it.sheet_code).toUpperCase(), it); });
+  const byName = new Map(items.map(it => [it.name, it]));
+  codes.forEach(c => { const it = byName.get(c.item_name); if (it && c.code) index.set(normKey(c.code), it); });   // any number of manufacturer codes per product
+}
+
+async function loadData() {
+  if (!sb) return;
+  loadErr = '';
+  try {
+    const a = await sb.from('items').select('name,sub_container,par_level,barcode,earliest_expiration,sheet_code').limit(2000);
+    if (a.error) loadErr = 'items: ' + (a.error.message || a.error.code || 'error');
+    else if (a.data) { items = a.data; LS.set('items', items); if (!a.data.length) loadErr = 'items: the database returned 0 rows (access policy?)'; }
+    const b = await sb.from('aircraft').select('tail').order('tail');
+    if (b.error) loadErr += (loadErr ? ' | ' : '') + 'aircraft: ' + (b.error.message || b.error.code || 'error');
+    else if (b.data && b.data.length) { aircraft = b.data.map(r => r.tail); LS.set('aircraft', aircraft); }
+    const cb = await sb.from('item_barcodes').select('code,item_name,manufacturer').eq('active', true).limit(5000);
+    if (cb.error) loadErr += (loadErr ? ' | ' : '') + 'barcode list: ' + (cb.error.message || cb.error.code || 'error');
+    else if (cb.data) {
+      // the shared list wins, but barcodes this device linked and has not uploaded yet stay in place
+      const waiting = LS.get('pendingOps', []).filter(o => o.fn === 'link_barcode' && o.args && o.args.p_code).map(o => ({ code: o.args.p_code, item_name: o.args.p_item, manufacturer: o.args.p_manufacturer }));
+      codes = cb.data.concat(waiting.filter(w => !cb.data.some(c => normKey(c.code) === normKey(w.code))));
+      LS.set('codes', codes);
+    }
+    const c = await sb.rpc('closet_stock');
+    if (!c.error && c.data) { closet = new Map(c.data.map(r => [r.item_name, +r.on_hand])); }
+  } catch (e) { loadErr = 'Could not reach the database: ' + (e.message || e); }
+  buildIndex(); renderAircraft(); status();
+}
+let loadErr = '';
+
+const SUBLOC_ICON = { STORE:'&#128451;', AIRWAY:'&#129786;', ICU:'&#128137;', HANDTEVY:'&#128118;' };
+let baseView = null;   // which base's bags screen is open (NORTH / SOUTH), or null
+function renderAircraft() {
+  const BASES = ['NORTH', 'SOUTH'], isSub = t => /^(NORTH|SOUTH)-/.test(t);
+  const tails = aircraft.filter(t => BASES.indexOf(t) < 0 && !isSub(t));
+  const baseLocs = [];
+  BASES.forEach(b => ['', '-AIRWAY', '-ICU', '-HANDTEVY', '-STORE'].forEach(x => { if (aircraft.indexOf(b + x) >= 0) baseLocs.push(b + x); }));
+  const locs = tails.concat(mode === 'kit' ? baseLocs.filter(t => BASES.indexOf(t) >= 0) : baseLocs, mode === 'inv' || mode === 'kit' ? ['CLOSET'] : []);
+  const cur = mode === 'kit' ? (kit ? kit.location : kitFrom) : selAircraft;
+  const btn = t => {
+    const sub = isSub(t);
+    const cls = sub ? ' base store' : (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base' + (t === 'NORTH' ? ' north' : t === 'SOUTH' ? ' south' : ''));
+    const inner = BASES.indexOf(t) >= 0 ? '<img src="' + (t === 'SOUTH' ? 'south-icon.png?v=c' : 'north-icon.png?v=c') + '" alt="" style="height:130px;vertical-align:middle;margin-right:14px;pointer-events:none">' + esc(t)
+      : sub ? '<span style="font-size:44px;vertical-align:middle;margin-right:10px;pointer-events:none">' + (SUBLOC_ICON[t.split('-')[1]] || '') + '</span>' + esc(AC_NAME[t] || t) : esc(t);
+    return '<button class="ac' + cls + (t === cur ? ' on' : '') + '" data-t="' + esc(t) + '" style="flex:none">' + inner + '</button>';
+  };
+  const entry = b => '<button class="ac base ' + b.toLowerCase() + (cur && (cur === b || cur.indexOf(b + '-') === 0) ? ' on' : '') + '" data-open="' + b + '" style="flex:1"><img src="' + (b === 'SOUTH' ? 'south-icon.png?v=c' : 'north-icon.png?v=c') + '" alt="" style="height:130px;vertical-align:middle;margin-right:14px;pointer-events:none">' + b + '</button>';
+  const flat = h => h.replace(/style="flex:none"/g, 'style="flex:1"');
+  if (mode !== 'kit' && baseView) {
+    const bagBtn = t => t === baseView ? '<button class="ac base store' + (t === cur ? ' on' : '') + '" data-t="' + t + '" style="flex:none"><span style="font-size:44px;vertical-align:middle;margin-right:10px;pointer-events:none">&#129520;</span>Medication bag</button>' : btn(t);
+    $('acRow').innerHTML = '<button class="light" data-back="1" style="flex-basis:100%;font-size:26px;padding:18px">&larr; Back to Aircraft / North / South</button>' +
+      '<div style="flex-basis:100%;font-size:30px;font-weight:800;margin:6px 0">' + baseView + ' bags</div>' +
+      '<div style="flex-basis:100%;display:flex;flex-direction:column;gap:8px">' + locs.filter(t => t === baseView || t.indexOf(baseView + '-') === 0).map(bagBtn).join('') + '</div>';
+    return;
+  }
+  if (mode !== 'kit') {
+    $('acRow').innerHTML = flat(locs.filter(t => tails.indexOf(t) >= 0).map(btn).join('')) +
+      '<div style="flex-basis:100%;display:flex;gap:10px">' + BASES.filter(b => locs.indexOf(b) >= 0).map(entry).join('') + '</div>' +
+      flat(locs.filter(t => t === 'CLOSET').map(btn).join(''));
+    return;
+  }
+  $('acRow').innerHTML = flat(locs.map(btn).join(''));
+}
+
+/* ---------- Upload queue (offline support) ---------- */
+async function flush() {
+  if (!sb || flushing) return;
+  flushing = true;
+  try {
+    // learned barcodes / expirations first
+    let ops = LS.get('pendingOps', []);
+    while (ops.length) {
+      const op = ops[0];
+      const r = await sb.rpc(op.fn, op.args);
+      if (r.error) {
+        const ec = String(r.error.code || '');
+        if (ec === 'P0001' || ec === 'PGRST202' || ec.startsWith('22') || ec.startsWith('23')) {   // refused by a rule, or function not found: do not retry forever
+          const rej = LS.get('rejected', []); rej.push({ row: op, why: r.error.message }); LS.set('rejected', rej);
+          ops.shift(); LS.set('pendingOps', ops); continue;
+        }
+        break;
+      }
+      ops.shift(); LS.set('pendingOps', ops);
+    }
+    let q = LS.get('pending', []);
+    while (q.length) {
+      const row = q[0];
+      const r = await sb.from('checkout_log').insert([row]);
+      if (r.error) {
+        if (String(r.error.code || '').startsWith('23')) {      // not allowed: unknown person/item/aircraft
+          const rej = LS.get('rejected', []); rej.push({ row, why: r.error.message }); LS.set('rejected', rej);
+          q.shift(); LS.set('pending', q); continue;
+        }
+        break;                                                   // network or other problem: try again later
+      }
+      q.shift(); LS.set('pending', q);
+    }
+  } catch (e) { /* retry later */ }
+  flushing = false; status();
+}
+
+function enqueue(row) {
+  const q = LS.get('pending', []); q.push(row); LS.set('pending', q); status(); flush();
+}
+// Keeps batch quantities and locations in step with each scan. Never blocks scanning: if no batch is on record the server does nothing.
+function trackMove(sc, action) {
+  if (!user || !selAircraft || !sc) return;
+  let from = selAircraft, to = null, reason = action;
+  if (action === 'checkout') { from = 'CLOSET'; to = selAircraft; reason = null; }
+  else if (action === 'returned') { to = 'CLOSET'; reason = null; }
+  sc.mvN = (sc.mvN || 0) + 1; sc.mvId = sc.id + '-' + sc.mvN;
+  enqueueOp('move_unit', { p_call: user.call, p_item: sc.name, p_from: from, p_to: to, p_lot: sc.lot || null, p_expiration: sc.exp || null, p_reason: reason, p_client_id: sc.mvId });
+}
+function enqueueOp(fn, args) {
+  const ops = LS.get('pendingOps', []); ops.push({ fn, args }); LS.set('pendingOps', ops); flush();
+}
+
+/* ---------- Sound ---------- */
+function beep(kind) {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const ctx = beep.ctx || (beep.ctx = new C());
+    const seq = kind === 'bad' ? [[300, .25], [220, .35]] : kind === 'warn' ? [[520, .15], [520, .15]] : [[880, .1]];
+    let t = ctx.currentTime;
+    seq.forEach(([f, d]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+      o.start(t); o.stop(t + d); t += d + .05;
+    });
+  } catch (e) {}
+}
+
+/* ---------- Sign in ---------- */
+async function doSignIn(codeRaw) {
+  const code = String(codeRaw || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '')
+    .replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x6F0))
+    .replace(/\s+/g, '').toUpperCase();
+  $('signErr').textContent = '';
+  if (!code) return;
+  if (!sb) { $('signErr').textContent = 'Not connected yet.'; return; }
+  let name = null, offline = false;
+  try {
+    const r = await sb.rpc('sign_in', { p_call: code });
+    if (r.error) offline = true; else name = r.data;
+  } catch (e) { offline = true; }
+  if (offline) {
+    if (/^H\d{1,3}$/.test(code)) { user = { call: code, name: 'Unverified', verified: false }; }
+    else { $('signErr').textContent = 'Cannot reach the database. Try your H number, like H47.'; return; }
+  } else if (!name) {
+    $('signErr').textContent = code + ' was not found. Use your H number, like H47.'; beep('bad'); return;
+  } else { user = { call: code, name, verified: true }; }
+  $('signInput').value = '';
+  basket = new Map(); scans = []; renderBasket(); $('banner').className = 'hidden'; $('banner').classList.add('hidden');
+  show('Home'); resetIdle(); beep('ok');
+}
+
+function signOut() {
+  user = null; selAircraft = null; mode = 'on'; $('mission').value = ''; renderAircraft(); renderMode();
+  clearTimeout(idleTimer); show('SignIn');
+}
+
+function resetIdle() {
+  clearTimeout(idleTimer);
+  if (user) idleTimer = setTimeout(() => { if ($('modal').classList.contains('hidden')) signOut(); else resetIdle(); }, IDLE_MS);
+}
+
+/* ---------- Scanning ---------- */
+function statusFor(exp) {
+  if (!exp) return 'unknown';
+  const today = ymd(new Date());
+  const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
+  if (exp < today) return 'expired';
+  if (exp <= inDays(EXPIRING_DAYS)) return 'expiring_30';
+  if (exp <= inDays(60)) return 'expiring_60';
+  if (exp <= inDays(90)) return 'expiring_90';
+  return 'ok';
+}
+
+let boxPrompt = null, lastBoxExp = {};
+const fullEnd = v => v.length > 7 ? v : ymd(new Date(+v.slice(0, 4), +v.slice(5, 7), 0));            // a date with a day stays; month only = last day of that month
+const prettyD = v => !v ? '' : v.length > 7 ? v.slice(5, 7) + '/' + v.slice(8, 10) + '/' + v.slice(2, 4) : v.slice(5, 7) + '/' + v.slice(2, 4);
+async function onScan(rawIn, boxExp) {
+  const raw = String(rawIn || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '').replace(/\r|\n/g, '').trim();
+  $('scanErr').textContent = '';
+  if (!raw || !user) return;
+  resetIdle();
+  if (/^H\d{1,3}$/i.test(raw)) {                    // someone scanned a badge: switch person
+    signOut(); doSignIn(raw); return;
+  }
+  if (mode === 'kit') { kitScan(raw); return; }
+  if (!selAircraft) { $('scanErr').textContent = 'Pick the aircraft first.'; beep('bad'); return; }
+
+  const sheetItem = sheetIdx.get(raw.toUpperCase());
+  if (sheetItem) {                                   // item-sheet code: no wrapper needed, take-off only
+    if (mode === 'inv') { invAdd(sheetItem, null, null, 'unknown', raw); return; }
+    if (mode !== 'off') { $('scanErr').textContent = 'Item-sheet codes are for TAKE OFF only.'; beep('bad'); return; }
+    const cid1 = uid(); const sc1 = { id: cid1, name: sheetItem.name, action: runReason }; scans.push(sc1); trackMove(sc1, runReason); lastScanId = cid1; lastScanAction = runReason; onboardAdj(sheetItem.name, -1); if (runReason === 'returned') closetAdj(sheetItem.name, 1);
+    enqueue({ client_id: cid1, action:runReason, scanned_at:new Date().toISOString(), call_number:user.call, aircraft:selAircraft, item_name:sheetItem.name,
+              raw_scan:raw, lot:null, expiration_date:null, expiry_status:'unknown', mission_number:$('mission').value.trim() || null });
+    basket.set(sheetItem.name, (basket.get(sheetItem.name) || 0) + 1); tallyAdj(runReason, sheetItem.name, 1);
+    lastItem = sheetItem; lastRaw = raw; renderBasket(); showBanner(sheetItem, 'ok', null, null, false, runReason);
+    beep('ok'); return;
+  }
+  const p = parseGS1(raw);
+  const item = index.get(String(p.gtin || raw).replace(/^0+/, ''));
+  if (!item) { openLearn(raw); return; }
+  boxPrompt = null;
+  if (!p.expiry && !boxExp && (mode === 'on' || mode === 'off')) {
+    if (lastBoxExp[item.name]) boxExp = lastBoxExp[item.name];      // same date as the last one of these: no extra step
+    else if (item.earliest_expiration) boxExp = String(item.earliest_expiration).slice(0, 10);   // date already on file (from the other bag, or earlier): use it, Change button fixes it
+    else { askBoxExpiry(raw, item); return; }
+  }
+
+  let expiry = p.expiry || (boxExp ? (boxExp.length > 7 ? boxExp : boxExp + '-01') : null) || item.earliest_expiration || null;
+  if (expiry && MONTH_END) { const d = new Date(+expiry.slice(0, 4), +expiry.slice(5, 7), 0); expiry = ymd(d); }   // last day of that month
+  const st = statusFor(expiry);
+  if (mode === 'inv') { invAdd(item, expiry, p.lot, st, raw); return; }
+  const action = mode === 'on' ? 'checkout' : (runReason === 'used' && (st === 'expired' || st === 'expiring_30') ? 'expired_swap' : runReason);
+  const cid = uid(); const sc = { id: cid, name: item.name, action, lot: p.lot || null, exp: (p.expiry || boxExp) ? expiry : null, st, expFull: expiry, raw, boxDate: (!p.expiry && boxExp) ? boxExp : null, item }; scans.push(sc); trackMove(sc, action); lastScanId = cid; lastScanAction = action;
+  closetAdj(item.name, action === 'checkout' ? -1 : action === 'returned' ? 1 : 0); onboardAdj(item.name, action === 'checkout' ? 1 : -1);
+  enqueue({
+    client_id: cid,
+    action,
+    scanned_at: new Date().toISOString(),
+    call_number: user.call,
+    aircraft: selAircraft,
+    item_name: item.name,
+    raw_scan: raw,
+    lot: p.lot,
+    expiration_date: expiry,
+    expiry_status: st,
+    mission_number: $('mission').value.trim() || null
+  });
+  basket.set(item.name, (basket.get(item.name) || 0) + 1); tallyAdj(action, item.name, 1);
+  lastItem = item; lastRaw = raw; renderBasket(); showBanner(item, st, expiry, p.lot, !p.expiry && !boxExp && !item.earliest_expiration, action);
+  beep(st === 'expired' ? 'bad' : /^expiring/.test(st) ? 'warn' : 'ok');
+}
+
+function dateRow() {
+  const lead = scans.find(x => x.id === lastScanId);
+  if (!lead || !lead.boxDate) return '';
+  return '<div style="margin-top:10px;font-size:18px">Exp date: <b>' + esc(prettyD(lead.boxDate)) + '</b> <button class="light" id="chgDate" style="margin-left:8px">Wrong date? Change</button></div>' +
+    '<div style="margin-top:10px"><button id="secDate" style="font-size:18px;padding:12px 18px">+ 2nd exp date</button> <span style="font-size:14px;margin-left:8px">Total of this item so far: <b>' + scans.filter(x => x.name === lead.name && x.action === lead.action).length + '</b></span></div>';
+}
+function wrongRow() {
+  if (!lastRaw || !lastScanId || mode === 'kit') return '';
+  const p = parseGS1(lastRaw), key = normKey(p.gtin || lastRaw);
+  if (!codes.some(c => normKey(c.code) === key)) return '';
+  return '<div style="margin-top:12px"><button class="danger" id="unlinkBc">Wrong item? Cancel this barcode</button></div>';
+}
+function qtyRow() {
+  if (!(mode === 'on' || mode === 'off') || !lastScanId) return '';
+  const n = grpMembers(lastScanId).length;
+  return '<div style="margin-top:12px;font-size:13px">How many of these, with this same date? This scan counts as 1. Type the total, or tap a number.</div>' +
+    '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><input id="qtyIn" type="number" inputmode="numeric" min="1" max="500" value="' + n + '" style="width:110px;font-size:24px">' +
+    '<button id="qtySet">SET QUANTITY</button>' + [6, 10, 12, 24, 50].map(v => '<button class="light" data-q="' + v + '">' + v + '</button>').join('') + '</div>';
+}
+let secPrompt = null;
+function ask2ndDate() {
+  const lead = scans.find(x => x.id === lastScanId); if (!lead) return;
+  secPrompt = { raw: lead.raw, item: lead.item };
+  const b = $('banner'); b.className = 'unknown';
+  b.innerHTML = '<div class="flag">2ND EXPIRATION DATE</div><div class="name">' + esc(lead.name) + '</div>' +
+    '<div class="meta" style="margin:6px 0">Some are a different batch. Pick that date and how many have it.</div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="secExp" style="font-size:24px"><input id="secQty" type="number" inputmode="numeric" min="1" max="500" placeholder="How many" style="width:130px;font-size:24px">' +
+    '<button id="secOk">ADD THESE</button><button class="light" id="secNo">Cancel</button></div>';
+}
+function askBoxExpiry(raw, item, redo) {
+  boxPrompt = { raw, item, redo: redo || null };
+  const last = lastBoxExp[item.name] || (item.earliest_expiration ? String(item.earliest_expiration).slice(0, 10) : '');
+  const pretty = prettyD;
+  const b = $('banner'); b.className = 'unknown';
+  b.innerHTML = '<div class="flag">WHAT DATE IS PRINTED ON THIS ITEM?</div><div class="name">' + esc(item.name) + '</div>' +
+    '<div class="meta" style="margin:6px 0">This barcode has no expiration inside it, so read the date printed on the item. Two batches can be mixed.</div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="boxExp" value="' + esc(last) + '" style="font-size:24px">' +
+    '<button id="boxOk">USE THIS DATE</button>' + (last ? '<button class="light" id="boxSame">Same as last: ' + esc(pretty(last)) + '</button>' : '') + '<button class="light" id="boxNo">Cancel</button></div>';
+}
+/* Running total per item for today at this location. Kept on the device so it survives the 2-minute auto sign-out, a location change or a reload. */
+function tallyKey(action, name) { return (action === 'checkout' ? 'on' : 'off') + '|' + selAircraft + '|' + name; }
+function tallyGet(action, name) {
+  const t = LS.get('tally', null); if (!t || t.day !== ymd(new Date())) return 0;
+  return t.m[tallyKey(action, name)] || 0;
+}
+function tallyAdj(action, name, delta) {
+  if (!selAircraft) return;
+  let t = LS.get('tally', null); if (!t || t.day !== ymd(new Date())) t = { day: ymd(new Date()), m: {} };
+  const k = tallyKey(action, name); const v = (t.m[k] || 0) + delta;
+  if (v > 0) t.m[k] = v; else delete t.m[k];
+  LS.set('tally', t);
+}
+function runningTotal(item) {
+  let n = 0, lbl = '';
+  if (mode === 'inv') { n = (inv.get(item.name) || {}).qty; lbl = 'Counted so far'; }
+  else if (mode === 'on') { n = tallyGet('checkout', item.name); lbl = 'Scanned out to ' + selAircraft + ' today'; }
+  else if (mode === 'off') { n = tallyGet('used', item.name); lbl = 'Taken off ' + selAircraft + ' today'; }
+  if (!n) return '';
+  return '<div style="font-size:20px;font-weight:800;margin-top:8px">' + esc(lbl) + ': <span style="font-size:56px;line-height:1;vertical-align:middle">' + n + '</span></div>';
+}
+function showBanner(item, st, expiry, lot, askExpiry, action) {
+  const b = $('banner');
+  const REASON_TXT = { used:'LOGGED: USED ON PATIENT', expired_swap:'LOGGED: EXPIRED', damaged:'LOGGED: DAMAGED', returned:'LOGGED: RETURNED', missing:'LOGGED: MISSING' };
+  const where = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : '';
+  const warn = { expiring_30:' (EXPIRES WITHIN 1 MONTH)', expiring_60:' (EXPIRES WITHIN 2 MONTHS)', expiring_90:' (EXPIRES WITHIN 3 MONTHS)', expired:' (EXPIRED. Tell the crew)', unknown:' (NO EXPIRATION ON FILE)' }[st] || '';
+  const flag = action === 'checkout' ? 'ADDED TO ' + where.toUpperCase() + warn : REASON_TXT[action] || { ok:'OK', expiring_30:'EXPIRES WITHIN 1 MONTH', expiring_60:'EXPIRES WITHIN 2 MONTHS', expiring_90:'EXPIRES WITHIN 3 MONTHS', expired:'EXPIRED. Tell the crew', unknown:'NO EXPIRATION ON FILE' }[st];
+  const picker = (action && action !== 'checkout' && lastScanId && mode !== 'off') ?
+    '<div style="margin-top:10px;font-size:13px">Why is it coming off?</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
+    REASONS.map(r => '<button class="' + (r[0] === action ? '' : 'light') + '" data-reason="' + r[0] + '" style="flex:1;min-width:120px">' + r[1] + '</button>').join('') + '</div>' : '';
+  const dir = mode === 'off' ? 'COMING OFF' : mode === 'inv' ? 'COUNTING' : 'GOING TO';
+  b.className = st;
+  b.innerHTML =
+    '<div class="flag">' + flag + '</div>' +
+    '<div class="name">' + esc(item.name) + '</div>' +
+    (selAircraft ? '<div class="goesto"><span>' + dir + '</span> ' + esc(selAircraft) + '</div>' : '') +
+    (expiry ? '<div class="exp">Expires ' + esc(expiry) + '</div>' : '') +
+    runningTotal(item) +
+    (action && action !== null && onboardLoc && onboardLoc === selAircraft && mode !== 'inv' ? '<div style="font-size:20px;font-weight:800;margin-top:8px">' + esc(where) + ' now has <span style="font-size:66px;line-height:1;vertical-align:middle">' + (onboard.get(item.name) || 0) + '</span> of this item</div>' + parBar(item.name) : '') +
+    ((action === 'checkout' || action === 'returned') && closet.has(item.name) ? '<div style="font-size:22px;font-weight:800;margin-top:8px">' + closet.get(item.name) + ' left in the closet</div>' : '') + picker +
+    qtyRow() + dateRow() +
+    wrongRow() +
+    (mode === 'inv' && lastItem && inv.get(lastItem.name) && inv.get(lastItem.name).exp ? '<div style="margin-top:10px;font-size:18px">Exp date: <b>' + esc(prettyD(inv.get(lastItem.name).exp)) + '</b> <button class="light" id="chgDateInv" style="margin-left:8px">Wrong date? Change</button></div>' : '') +
+    (st === 'unknown' && ((lastScanId && (mode === 'on' || mode === 'off')) || (mode === 'inv' && lastItem)) ? '<div style="margin-top:12px"><button id="addExp" style="font-size:20px;padding:14px 20px">Add expiration date</button></div>' : '') +
+    '<div class="meta">' + esc(item.sub_container || '') + (lot ? ' &middot; lot ' + esc(lot) : '') + '</div>' +
+    (lastRaw ? '<div class="meta" style="margin-top:6px;font-size:12px;word-break:break-all">scan: ' + esc(lastRaw) + '</div>' : '') +
+    (askExpiry ? '<div style="margin-top:12px"><label>Enter the expiration date once and it will be remembered for this item:</label>' +
+      '<div class="row"><input type="date" id="expInput" style="flex:1"><button id="expSave">Save date</button></div></div>' : '');
+}
+
+/* ---------- Inventory ---------- */
+function invAdd(item, expiry, lot, st, raw) {
+  const r = inv.get(item.name) || { qty: 0, exp: null, expired: 0, soon: 0 };
+  r.qty++; if (expiry && (!r.exp || expiry < r.exp)) r.exp = expiry;
+  if (st === 'expired') r.expired++; else if (st === 'expiring_30') r.soon++;
+  inv.delete(item.name); inv.set(item.name, r);
+  lastItem = item; lastRaw = raw || ''; renderInv(); showBanner(item, st, expiry, lot, false, null);
+  $('invDone').textContent = '';
+  beep(st === 'expired' ? 'bad' : /^expiring/.test(st) ? 'warn' : 'ok');
+}
+function renderInv() {
+  invAutosave();
+  const rows = [...inv.entries()].reverse();
+  const total = rows.reduce((s, r) => s + r[1].qty, 0);
+  $('invCount').textContent = rows.length + (rows.length === 1 ? ' item, ' : ' items, ') + total + ' counted';
+  $('invList').innerHTML = rows.map(([n, r]) => {
+    const it = items.find(i => i.name === n) || {};
+    const low = it.par_level != null && it.par_level !== '' && r.qty < +it.par_level;
+    return '<li data-n="' + esc(n) + '"><div class="nm">' + esc(n) + '<small>' + (it.par_level != null && it.par_level !== '' ? 'par ' + esc(it.par_level) : '') +
+      (r.exp ? ' &middot; earliest exp ' + esc(r.exp) : '') + (r.expired ? ' &middot; <span class="low">' + r.expired + ' expired</span>' : '') +
+      (r.soon ? ' &middot; ' + r.soon + ' within 30 days' : '') + (low ? ' &middot; <span class="low">below par</span>' : '') + (onboardLoc && onboardLoc === selAircraft ? ' &middot; system expects ' + (onboard.get(n) || 0) + (acPar.has(n) ? ' of ' + acPar.get(n) : '') : '') + '</small></div>' +
+      '<button class="light" data-a="date" style="font-size:16px;padding:8px 10px;white-space:nowrap">' + (r.exp ? 'Exp ' + esc(prettyD(r.exp)) + ' &#9998;' : '+ Exp date') + '</button>' +
+      '<button class="light stp" data-a="-">&minus;</button><input class="qty" type="number" inputmode="numeric" min="0" value="' + r.qty + '"><button class="light stp" data-a="+">+</button><button class="light del" data-a="rm" title="Remove item">&#10005;</button></li>';
+  }).join('') || ('<li style="color:var(--muted)">Scan items, or tap Count by hand. This is a fresh count: it starts empty and shows what you scan now.</li>' + expectedList());
+}
+function expectedList() {
+  if (!(onboardLoc && onboardLoc === selAircraft)) return '';
+  const ex = [...onboard.entries()].filter(e => e[1] > 0);
+  if (!ex.length) return '<li style="color:var(--muted)">The system expects nothing on ' + esc(selAircraft) + ' yet.</li>';
+  return '<li style="font-weight:800;margin-top:8px">The system expects on ' + esc(selAircraft) + ':</li>' + ex.map(e => '<li style="color:var(--muted)"><span style="flex:1">' + esc(e[0]) + '</span><span class="n">&times; ' + e[1] + '</span></li>').join('');
+}
+function openInvPick() {
+  invPick = true; $('modalTitle').textContent = 'Count by hand. Which item?'; $('learnRawRow').classList.add('hidden'); $('learnNew').classList.add('hidden'); $('learnWarn').classList.add('hidden');
+  $('learnSearch').value = ''; renderLearn(''); $('modal').classList.remove('hidden'); setTimeout(() => $('learnSearch').focus(), 50);
+}
+function invHand(name) {
+  if (!inv.has(name)) inv.set(name, { qty: 0, exp: null, expired: 0, soon: 0 });
+  closeLearn(); renderInv();
+  const li = [...document.querySelectorAll('#invList li')].find(l => l.dataset.n === name);
+  if (li) { const i = li.querySelector('input'); i.focus(); i.select(); }
+}
+function invFinish() {
+  if (!inv.size) { $('invDone').textContent = 'Nothing counted yet.'; return; }
+  if (!selAircraft) { $('invDone').textContent = 'Pick where you are counting first.'; return; }
+  const rows = [...inv.entries()].map(([n, r]) => ({ item_name: n, qty: r.qty, earliest_expiration: r.exp, expired_count: r.expired, soon_count: r.soon }));
+  invAutosave();
+  const low = rows.filter(r => { const it = items.find(i => i.name === r.item_name) || {}; return it.par_level != null && it.par_level !== '' && r.qty < +it.par_level; });
+  $('invDone').innerHTML = '<b>Saved: ' + selAircraft + ', ' + rows.length + ' items.</b>' + (low.length ? '<br>Below par: ' + low.map(r => esc(r.item_name)).join(', ') : '<br>Nothing below par.');
+  invDraftClear(); invSid = null; inv = new Map(); renderInv(); $('banner').className = 'hidden'; beep('ok');
+  $('scanInput').focus(); try { $('scanInput').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+}
+
+function renderRun() {
+  $('runRow').classList.toggle('hidden', mode !== 'off');
+  $('runBtns').innerHTML = REASONS.map(r => '<button class="' + (r[0] === runReason ? '' : 'light') + '" data-r="' + r[0] + '" style="flex:1;min-width:110px">' + r[1] + '</button>').join('');
+}
+function setBasketTitle() {
+  const w = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : 'this aircraft';
+  $('basketTitle').textContent = mode === 'on' ? 'Added to ' + w : 'Removed from ' + w;
+}
+function renderMode() {
+  renderRun();
+  document.querySelectorAll('#modeRow .mode').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.classList.toggle('off', b.dataset.m === 'off' && mode === 'off'); b.classList.toggle('inv', b.dataset.m === 'inv' && mode === 'inv'); });
+  $('acLabel').textContent = mode === 'kit' ? 'MOVING FROM: where are the bags now?' : mode === 'on' ? 'Which aircraft or base are these items going to?' : mode === 'off' ? 'Which aircraft or base are these items coming off?' : 'Where are you counting?';
+  $('invCard').classList.toggle('hidden', mode !== 'inv'); $('kitCard').classList.toggle('hidden', mode !== 'kit'); $('basketCard').classList.toggle('hidden', mode === 'inv' || mode === 'kit');
+  if (mode !== 'inv' && mode !== 'kit' && selAircraft === 'CLOSET') selAircraft = null;
+  renderAircraft(); renderInv(); renderKit();
+  setBasketTitle();
+}
+
+async function fetchOnboard(loc) {
+  onboard = new Map(); onboardLoc = null; acPar = new Map();
+  if (!sb || !loc || loc === 'CLOSET') return;
+  try { const pr = await sb.from('aircraft_par').select('item_name,par').eq('location', loc); if (!pr.error && pr.data && selAircraft === loc) acPar = new Map(pr.data.map(x => [x.item_name, +x.par])); } catch (e) {}
+  try { const r = await sb.rpc('aircraft_stock', { p_loc: loc }); if (!r.error && r.data && selAircraft === loc) { onboard = new Map(r.data.map(x => [x.item_name, +x.on_hand])); onboardLoc = loc; } } catch (e) {}
+}
+function parBar(name) {
+  if (!(onboardLoc && onboardLoc === selAircraft) || !acPar.has(name)) return '';
+  const par = acPar.get(name), have = onboard.get(name) || 0, pct = par ? Math.min(100, Math.round(have / par * 100)) : 0;
+  const col = have >= par ? '#1b7f3b' : have >= Math.ceil(par / 2) ? '#c98a00' : '#b3261e';
+  return '<div style="margin-top:8px;background:#fff;color:#14202b;border-radius:10px;padding:8px 10px"><div style="font-size:22px;font-weight:800;color:' + col + '">' + (have >= par ? 'PAR OK: ' : have >= Math.ceil(par / 2) ? 'LOW: ' : 'VERY LOW: ') + '<span style="font-size:66px;line-height:1;vertical-align:middle">' + have + '</span> of ' + par + (have < par ? ' (' + (par - have) + ' short)' : ' (full)') + '</div>' +
+    '<div style="height:20px;background:#e3e8ec;border:2px solid ' + col + ';border-radius:10px;overflow:hidden;margin-top:4px"><div style="height:100%;width:' + pct + '%;background:' + col + '"></div></div></div>';
+}
+function onboardAdj(name, d) { if (onboardLoc && onboardLoc === selAircraft) onboard.set(name, Math.max(0, (onboard.get(name) || 0) + d)); }
+let kitFrom = null;      // kit mode: where the bags are NOW (top row); destination is selAircraft
+let kit = null;          // a single kit or asset that was scanned: { kind, id, name, barcode, location, status }
+let swap = null;         // master swap in progress: { from, list:[{kind,id,label,status,moved}] }
+const SWAP_CODE = 'AIRCRAFT-SWAP';
+const STATUS_TXT = { operational:'Operational', out_of_service:'Out of service', missing:'Missing' };
+function locBtns(cls) {
+  const BASES = ['NORTH','SOUTH'];
+  const tails = aircraft.filter(t => BASES.indexOf(t) < 0 && !/^(NORTH|SOUTH)-/.test(t)), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
+  return tails.concat(bases, ['CLOSET']).map(t => '<button class="' + cls + '" data-from="' + esc(t) + '">' + esc(AC_NAME[t] || t) + '</button>').join('');
+}
+let kitList = null, kitSets = [], baseAsg = {}, kitSel = new Set();
+async function loadKitList() {
+  if (kitList || !sb) return;
+  try { const r = await sb.from('kits').select('name,barcode,location,base').order('base').order('name'); kitList = r.data || [];
+    const ks = await sb.from('kit_sets').select('barcode,base,name').order('base'); kitSets = ks.data || [];
+    const ba = await sb.from('base_assignment').select('base,aircraft'); baseAsg = {}; (ba.data || []).forEach(x => baseAsg[x.base] = x.aircraft); if (mode === 'kit' && !kit && !swap) renderKit(); } catch (e) {}
+}
+function kitPickList() {
+  if (!kitList || !kitList.length) return '';
+  const asg = Object.keys(baseAsg).map(b => b.charAt(0) + b.slice(1).toLowerCase() + ' is on ' + (AC_NAME[baseAsg[b]] || baseAsg[b])).join('. ');
+  const sets = kitSets.map(k => '<button data-kit="' + esc(k.barcode) + '" style="min-width:200px;font-weight:800">' + esc(k.name) + '<small style="display:block;font-weight:400">all bags together</small></button>').join('');
+  const locs = [...new Set(kitList.map(k => k.location))].filter(l => !kitFrom || l === kitFrom).sort((a, b) => (a === 'CLOSET') - (b === 'CLOSET') || a.localeCompare(b));
+  const groups = locs.map(l => {
+    const bags = kitList.filter(k => k.location === l);
+    const bases = [...new Set(bags.map(k => k.base).filter(Boolean))].map(b => b.charAt(0) + b.slice(1).toLowerCase()).join(' and ');
+    return '<div style="margin-top:12px;padding:10px;border:2px solid var(--line);border-radius:12px"><div style="font-weight:800;font-size:20px">On ' + esc(AC_NAME[l] || l) + (bases ? ' <span style="font-weight:400;color:var(--muted)">(' + esc(bases) + ' bags)</span>' : '') + '</div>' +
+      '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' +
+      bags.map(k => '<button class="' + (kitSel.has(k.barcode) ? '' : 'light') + '" data-bag="' + esc(k.barcode) + '" style="min-width:150px">' + (kitSel.has(k.barcode) ? '&#10003; ' : '') + esc(k.name) + '</button>').join('') + '</div></div>';
+  }).join('');
+  return (asg ? '<div style="margin-top:10px;color:var(--muted)">' + esc(asg) + '.</div>' : '') +
+    '<div style="margin-top:10px;font-weight:800">Move a whole set:</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">' + sets + '</div>' +
+    '<div style="margin-top:12px;font-weight:800">Or tap the bags that are moving (tap again to unselect), then pick where they go. Bags are grouped by where they are now:</div>' + groups;
+}
+function renderToRow() {
+  const BASES = ['NORTH','SOUTH'], from = kit ? kit.location : (swap && swap.from) || kitFrom;
+  const tr = $('toRow');
+  if (mode !== 'kit' || !from || from === 'MIXED') { tr.classList.add('hidden'); tr.innerHTML = ''; return; }
+  const tails = aircraft.filter(t => BASES.indexOf(t) < 0 && !/^(NORTH|SOUTH)-/.test(t)), bases = aircraft.filter(t => BASES.indexOf(t) >= 0);
+  const dests = tails.concat(bases, ['CLOSET']).filter(t => t !== from);
+  tr.classList.remove('hidden');
+  tr.innerHTML = '<div style="font-size:34px;font-weight:900;letter-spacing:.06em;margin:6px 0">MOVING TO</div><div class="row" style="flex-wrap:wrap;gap:8px">' +
+    dests.map(t => '<button class="ac' + (t === selAircraft ? ' on' : '') + '" data-to="' + esc(t) + '" style="min-height:84px;font-size:26px;flex:1 1 150px;' + (t === selAircraft ? 'outline:4px solid #ffd54a' : '') + '">' + esc(AC_NAME[t] || t) + '</button>').join('') + '</div>';
+}
+function renderKit() {
+  renderToRow(); if (mode === 'kit') renderAircraft();
+  const dest = selAircraft ? (AC_NAME[selAircraft] || selAircraft) : null;
+  const info = $('kitInfo'), cf = $('kitConfirm');
+  if (swap) {
+    if (!swap.from) { info.innerHTML = '<b>Aircraft swap.</b> Where is the equipment coming FROM?<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px">' + locBtns('light') + '</div>'; cf.classList.add('hidden'); return; }
+    const rows = swap.list.map((x, i) => '<li style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1">' + esc(x.label) +
+      (x.kind === 'asset' && x.status !== 'operational' ? ' <span class="low">(' + esc(STATUS_TXT[x.status] || x.status) + ')</span>' : '') + '</span>' +
+      '<button data-sw="' + i + '" class="' + (x.moved ? '' : 'light') + '" style="min-width:130px">Transferred</button>' +
+      '<button data-sw="' + i + '" data-no="1" class="' + (x.moved ? 'light' : '') + '" style="min-width:150px;' + (x.moved ? '' : 'background:#b00020;border-color:#b00020') + '">Not transferred</button></li>').join('');
+    info.innerHTML = '<b>Swap from ' + esc(AC_NAME[swap.from] || swap.from) + '</b>' + (dest ? ' to <b>' + esc(dest) + '</b>' : '. Now pick where it is going above.') +
+      (swap.list.length ? '<ul style="list-style:none;margin:8px 0 0;padding:0">' + rows + '</ul>' : '<div class="low" style="margin-top:8px">Nothing is registered at that location.</div>');
+    cf.textContent = 'CONFIRM: I physically moved everything marked Transferred';
+    cf.classList.toggle('hidden', !(dest && swap.list.length && selAircraft !== swap.from));
+    return;
+  }
+  cf.textContent = 'CONFIRM MOVE';
+  if (!kit) {
+    const n = kitSel.size;
+    info.innerHTML = (n ? '<b>' + n + ' bag' + (n === 1 ? '' : 's') + ' selected.</b> ' + (dest ? 'Moving to <b>' + esc(dest) + '</b>. Tap CONFIRM MOVE.' : 'Now pick where they are going above.') + ' <button class="light" data-clearsel="1" style="margin-left:8px">Clear</button>'
+      : (!kitFrom ? '<b>Step 1:</b> tap in the top row where the bags are NOW. Or scan a kit, an asset or the AIRCRAFT-SWAP barcode.' : !dest ? '<div style="font-size:26px;font-weight:800">From ' + esc(AC_NAME[kitFrom] || kitFrom) + '</div><b>Step 2:</b> tap MOVING TO below: where are they going?' : '<div style="font-size:26px;font-weight:800">' + esc(AC_NAME[kitFrom] || kitFrom) + ' &rarr; ' + esc(dest) + '</div><b>Step 3:</b> tap the bags that are moving, then CONFIRM MOVE.')) + (kitFrom && dest ? kitPickList() : '');
+    cf.textContent = 'CONFIRM MOVE' + (n ? ' (' + n + ' bag' + (n === 1 ? '' : 's') + ')' : '');
+    cf.classList.toggle('hidden', !(n && dest)); loadKitList(); return;
+  }
+  info.innerHTML = '<b>' + esc(kit.name) + '</b> ' + (kit.location === 'MIXED' ? 'is split between places' : 'is at <b>' + esc(AC_NAME[kit.location] || kit.location) + '</b>') +
+    (kit.kind === 'asset' ? '. Status: <b>' + esc(STATUS_TXT[kit.status] || kit.status) + '</b><div class="row" style="flex-wrap:wrap;gap:8px;margin:8px 0">' +
+      Object.keys(STATUS_TXT).map(k => '<button data-st="' + k + '" class="' + (kit.status === k ? '' : 'light') + '">' + STATUS_TXT[k] + '</button>').join('') + '<button data-pm="1" class="light">Annual PM done today</button></div><div>' + pmText(kit.last_pm) + '</div>' : '.') +
+    (dest ? '<br>Move to <b>' + esc(dest) + '</b>?' : '<br>Now pick where it is going.');
+  cf.classList.toggle('hidden', !(dest && selAircraft !== kit.location));
+  if (dest && selAircraft === kit.location) info.innerHTML += '<br><span class="low">That is where it already is.</span>';
+}
+async function startSwap() {
+  swap = { from: null, list: [] }; kit = null; $('kitMsg').textContent = ''; renderKit(); beep('ok'); if (kitFrom) pickFrom(kitFrom);
+}
+async function pickFrom(loc) {
+  try {
+    const r = await sb.rpc('swap_list', { p_from: loc });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
+    swap.from = loc; swap.list = (r.data || []).map(x => ({ kind: x.kind, id: x.id, label: x.label, status: x.status, moved: true }));
+    renderKit();
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Swaps need the internet.</span>'; }
+}
+async function kitScan(raw) {
+  $('kitMsg').textContent = '';
+  const code = raw.trim().toUpperCase();
+  if (code === SWAP_CODE) { startSwap(); return; }
+  try {
+    swap = null;
+    if (/^SET-/.test(code)) {
+      const rs = await sb.rpc('get_kit_set', { p_barcode: code });
+      const d0 = rs.data && rs.data[0];
+      if (rs.error || !d0) { kit = null; renderKit(); $('kitMsg').innerHTML = '<span class="low">Not found: ' + esc(raw) + '.</span>'; beep('bad'); return; }
+      kit = { kind:'set', id:null, name:d0.name + ' (' + d0.bags + ' bags)', barcode:d0.barcode, location:d0.location, base:d0.base };
+      renderKit(); beep('ok'); return;
+    }
+    let isAsset = /^AST/.test(code);
+    let r = await sb.rpc(isAsset ? 'get_asset' : 'get_kit', { p_barcode: raw });
+    if (!isAsset && (r.error || !r.data || !r.data.id)) { const r2 = await sb.rpc('get_asset', { p_barcode: raw }); if (!r2.error && r2.data && r2.data.id) { r = r2; isAsset = true; } }
+    if ((r.error || !r.data || !r.data.id) && !isAsset) { kit = null; renderKit(); if (await assetLink(raw)) return; }
+    if (r.error || !r.data || !r.data.id) { kit = null; renderKit(); $('kitMsg').innerHTML = '<span class="low">Not found: ' + esc(raw) + '. Use Register a new kit or Register an asset.</span>'; beep('bad'); return; }
+    const d = r.data;
+    kit = isAsset ? { kind:'asset', id:d.id, name:d.asset_type + (d.serial ? ' ' + d.serial : ' ' + d.barcode), barcode:d.barcode, location:d.location, status:d.status, last_pm:d.last_pm }
+                  : { kind:'kit', id:d.id, name:d.name, barcode:d.barcode, location:d.location };
+    renderKit(); beep('ok');
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Moves need the internet.</span>'; beep('bad'); }
+}
+async function kitMove() {
+  if (!selAircraft || !user) return;
+  if (swap && swap.from) {
+    const moved = swap.list.filter(x => x.moved).map(x => ({ kind: x.kind, id: x.id })), left = swap.list.filter(x => !x.moved).map(x => ({ label: x.label }));
+    $('kitMsg').textContent = 'Saving...';
+    try {
+      const r = await sb.rpc('do_swap', { p_from: swap.from, p_to: selAircraft, p_call: user.call, p_moved: moved, p_left: left });
+      if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; beep('bad'); return; }
+      $('kitInfo').innerHTML = '<div style="font-size:22px;font-weight:800">SWAP SAVED: ' + moved.length + ' moved to ' + esc((AC_NAME[selAircraft] || selAircraft).toUpperCase()) + '</div>' +
+        (left.length ? '<div class="low" style="margin-top:6px">Left behind: ' + left.map(l => esc(l.label)).join(', ') + '</div>' : '');
+      $('kitMsg').textContent = ''; $('kitConfirm').classList.add('hidden'); swap = null; beep('ok');
+    } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Nothing was moved.</span>'; beep('bad'); }
+    return;
+  }
+  if (!kit && kitSel.size) {
+    $('kitMsg').textContent = 'Saving...';
+    try {
+      let n = 0, fail = null;
+      for (const code of [...kitSel]) {
+        const k = (kitList || []).find(x => x.barcode === code); if (k && k.location === selAircraft) continue;
+        const r = await sb.rpc('transfer_kit', { p_barcode: code, p_to: selAircraft, p_call: user.call });
+        if (r.error) { fail = r.error.message; break; } n++;
+      }
+      kitSel.clear(); kitList = null;
+      $('kitInfo').innerHTML = '<div style="font-size:24px;font-weight:800">' + n + ' BAG' + (n === 1 ? '' : 'S') + ' MOVED TO ' + esc((AC_NAME[selAircraft] || selAircraft).toUpperCase()) + '</div>' + (fail ? '<div class="low">Stopped: ' + esc(fail) + '</div>' : '');
+      $('kitMsg').textContent = ''; $('kitConfirm').classList.add('hidden'); beep(fail ? 'bad' : 'ok');
+    } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Nothing may have moved. Check the list.</span>'; beep('bad'); }
+    return;
+  }
+  if (!kit) return;
+  $('kitMsg').textContent = 'Saving...';
+  try {
+    const r = kit.kind === 'set' ? await sb.rpc('transfer_kit_set', { p_barcode: kit.barcode, p_to: selAircraft, p_call: user.call }) : kit.kind === 'asset' ? await sb.rpc('do_swap', { p_from: kit.location, p_to: selAircraft, p_call: user.call, p_moved: [{ kind:'asset', id: kit.id }], p_left: [] })
+                                   : await sb.rpc('transfer_kit', { p_barcode: kit.barcode, p_to: selAircraft, p_call: user.call });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; beep('bad'); return; }
+    $('kitInfo').innerHTML = '<div style="font-size:24px;font-weight:800">' + esc(kit.name) + ' MOVED TO ' + esc((AC_NAME[selAircraft] || selAircraft).toUpperCase()) + '</div>';
+    $('kitMsg').textContent = ''; $('kitConfirm').classList.add('hidden'); kit = null; kitList = null; beep('ok');
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Nothing was moved.</span>'; beep('bad'); }
+}
+async function assetNew() {
+  const type = (window.prompt('Type of asset (for example: Sapphire pump, Hamilton ventilator, Lucas device, Monitor, Blood warmer):') || '').trim(); if (!type) return;
+  const serial = (window.prompt('Serial or asset number (leave blank if none):') || '').trim();
+  try {
+    const r = await sb.rpc('register_asset', { p_type: type, p_serial: serial, p_call: user.call, p_loc: selAircraft || 'CLOSET' });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
+    const d = r.data; kit = { kind:'asset', id:d.id, name:d.asset_type + (d.serial ? ' ' + d.serial : ' ' + d.barcode), barcode:d.barcode, location:d.location, status:d.status, last_pm:d.last_pm };
+    renderKit(); $('kitMsg').innerHTML = 'Registered at ' + esc(AC_NAME[d.location] || d.location) + '. Its barcode is <b>' + esc(d.barcode) + '</b>. Print labels on the Kits page.';
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
+}
+// Unknown barcode scanned on the Kits screen: offer to link it to a serial number (for example a Sapphire pump).
+async function assetLink(raw) {
+  if (!window.confirm('Barcode ' + raw + ' is not registered. Register it as an asset (for example a Sapphire pump) and link it to its serial number?')) return false;
+  const type = (window.prompt('Type of asset:', 'Sapphire pump') || '').trim(); if (!type) return false;
+  const serial = (window.prompt('Serial number for this ' + type + ' (if the scanned barcode is the serial, just press OK):', raw.trim()) || '').trim(); if (!serial) return false;
+  try {
+    const r = await sb.rpc('link_asset', { p_barcode: raw.trim(), p_type: type, p_serial: serial, p_call: user.call, p_loc: selAircraft || 'CLOSET' });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; beep('bad'); return true; }
+    const d = r.data; kit = { kind:'asset', id:d.id, name:d.asset_type + ' ' + (d.serial || d.barcode), barcode:d.barcode, location:d.location, status:d.status, last_pm:d.last_pm };
+    renderKit(); beep('ok'); $('kitMsg').innerHTML = 'Linked barcode <b>' + esc(d.barcode) + '</b> to serial <b>' + esc(d.serial || '') + '</b>.';
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; beep('bad'); }
+  return true;
+}
+function pmText(d) {
+  if (!d) return 'Annual PM: <span class="low">no PM recorded</span>';
+  const due = new Date(d + 'T00:00:00'); due.setFullYear(due.getFullYear() + 1);
+  const days = Math.round((due - new Date()) / 86400000), ds = due.toLocaleDateString([], { month:'short', day:'numeric', year:'numeric' });
+  return 'Annual PM: last ' + esc(d) + ', due <b>' + ds + '</b>' + (days < 0 ? ' <span class="low">(OVERDUE)</span>' : days <= 30 ? ' <span class="low">(due soon)</span>' : '');
+}
+async function assetPm() {
+  if (!kit || kit.kind !== 'asset') return;
+  if (!window.confirm('Record annual preventive maintenance as done today for ' + kit.name + '?')) return;
+  try {
+    const r = await sb.rpc('set_asset_pm', { p_barcode: kit.barcode, p_date: null, p_call: user.call });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
+    kit.last_pm = r.data.last_pm; renderKit(); beep('ok');
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
+}
+async function assetStatus(st) {
+  if (!kit || kit.kind !== 'asset') return;
+  try {
+    const r = await sb.rpc('set_asset_status', { p_barcode: kit.barcode, p_status: st, p_call: user.call });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
+    kit.status = r.data.status; renderKit(); beep('ok');
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
+}
+async function kitNew() {
+  const name = (window.prompt('Name of the new kit (for example: Medication bag):') || '').trim(); if (!name) return;
+  try {
+    const r = await sb.rpc('register_kit', { p_name: name, p_call: user.call, p_loc: selAircraft || 'CLOSET' });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
+    kit = r.data; renderKit(); $('kitMsg').innerHTML = 'Registered. Its barcode is <b>' + esc(r.data.barcode) + '</b>. Print labels on the Kits page.';
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
+}
+function closetAdj(name, d) { if (d && closet.has(name)) closet.set(name, Math.max(0, closet.get(name) + d)); }
+function setReason1(act, idIn) {
+  const id = idIn || lastScanId; if (!id || !user) return;
+  const q = LS.get('pending', []); q.forEach(r => { if (r.client_id === id) r.action = act; }); LS.set('pending', q);   // not uploaded yet
+  enqueueOp('set_checkout_action', { p_client_id: id, p_call: user.call, p_action: act });                              // already uploaded
+  setTimeout(flush, 2000);
+  const sc = scans.find(x => x.id === id); if (sc) { if ((sc.action === 'returned') !== (act === 'returned') && sc.mvId) { enqueueOp('undo_move', { p_call: user.call, p_client_id: sc.mvId }); trackMove(sc, act); } if (sc.action === 'returned') closetAdj(sc.name, -1); if (act === 'returned') closetAdj(sc.name, 1); sc.action = act; }
+  if (id === lastScanId) { lastScanAction = act; if (lastItem && !idIn) showBanner(lastItem, 'ok', null, null, false, act); }
+  if (mode === 'off') renderBasket();
+  beep('ok'); $('scanInput').focus();
+}
+function delScan1(name, id) {
+  let k = -1; for (let i = scans.length - 1; i >= 0; i--) if (id ? scans[i].id === id : scans[i].name === name) { k = i; break; }
+  if (k < 0) return;
+  const s = scans.splice(k, 1)[0];
+  if (s.action === 'checkout') { closetAdj(name, 1); onboardAdj(name, -1); } else { onboardAdj(name, 1); if (s.action === 'returned') closetAdj(name, -1); }
+  const c = (basket.get(name) || 1) - 1; if (c > 0) basket.set(name, c); else basket.delete(name);
+  tallyAdj(s.action, name, -1);
+  LS.set('pending', LS.get('pending', []).filter(r => r.client_id !== s.id));   // not uploaded yet: just drop it
+  if (s.mvId) enqueueOp('undo_move', { p_call: user.call, p_client_id: s.mvId });   // put the unit back in its batch
+  enqueueOp('void_checkout', { p_client_id: s.id, p_call: user.call });          // already uploaded: remove it from the log
+  setTimeout(flush, 2000);
+  renderBasket(); $('banner').className = 'hidden'; beep('warn'); $('scanInput').focus();
+}
+
+/* ---------- Quantity: one scan, many units ---------- */
+// Every unit is its own log row, so recalls, par and batches stay exact. Extra units share the first scan's group id.
+function grpMembers(id) { return scans.filter(x => x.id === id || x.grp === id); }
+function leaderOf(name, id) {
+  const x = id ? scans.find(v => v.id === id) : [...scans].reverse().find(v => v.name === name);
+  return x ? (x.grp || x.id) : null;
+}
+function delScan(name, id) {
+  const lid = leaderOf(name, id); if (!lid) return;
+  const m = grpMembers(lid);
+  if (m.length > 5 && !window.confirm('Remove all ' + m.length + ' of ' + name + '?')) return;
+  m.slice().reverse().forEach(x => delScan1(name, x.id));
+}
+function setReason(act, idIn) {
+  const lid = idIn ? leaderOf(null, idIn) : lastScanId; if (!lid || !user) return;
+  grpMembers(lid).forEach(x => setReason1(act, x.id));
+}
+function addQty(total) {
+  const lid = lastScanId, lead = scans.find(x => x.id === lid);
+  if (!lead || !user) return;
+  total = Math.round(+total);
+  if (!(total >= 1) || total > 500) { alert('Enter a quantity from 1 to 500.'); return; }
+  const have = grpMembers(lid).length, k = total - have;
+  if (k === 0) { $('scanInput').focus(); return; }
+  if (k < 0) { alert('That is fewer than already added (' + have + '). Tap the X on the list to remove them, then scan again.'); return; }
+  if (total > 100 && !window.confirm('Add ' + total + ' of ' + lead.name + '?')) return;
+  const q = LS.get('pending', []), now = new Date().toISOString();
+  for (let i = 0; i < k; i++) {
+    const cid = uid(), u = { id: cid, name: lead.name, action: lead.action, lot: lead.lot, exp: lead.exp, grp: lid };
+    scans.push(u); trackMove(u, u.action);
+    q.push({ client_id: cid, action: u.action, scanned_at: now, call_number: user.call, aircraft: selAircraft, item_name: lead.name, raw_scan: lead.raw, lot: lead.lot, expiration_date: lead.expFull, expiry_status: lead.st, mission_number: $('mission').value.trim() || null });
+  }
+  LS.set('pending', q); status(); flush();
+  const add = lead.action === 'checkout';
+  closetAdj(lead.name, (add ? -1 : lead.action === 'returned' ? 1 : 0) * k); onboardAdj(lead.name, (add ? 1 : -1) * k);
+  basket.set(lead.name, (basket.get(lead.name) || 0) + k); tallyAdj(lead.action, lead.name, k);
+  renderBasket(); showBanner(lastItem, lead.st, lead.expFull, lead.lot, false, lead.action); beep('ok'); $('scanInput').focus();
+}
+function renderBasket() {
+  if (mode === 'off') {
+    const list = scans.filter(x => !x.grp).reverse();
+    $('basketCount').textContent = scans.length + (scans.length === 1 ? ' item' : ' items');
+    $('basket').innerHTML = list.map(sc => '<li data-n="' + esc(sc.name) + '" data-id="' + esc(sc.id) + '"><span style="flex:1">' + esc(sc.name) + (grpMembers(sc.id).length > 1 ? ' <b>&times; ' + grpMembers(sc.id).length + '</b>' : '') + '</span><select class="rsel">' +
+      REASONS.map(r => '<option value="' + r[0] + '"' + (r[0] === sc.action ? ' selected' : '') + '>' + r[1] + '</option>').join('') +
+      '</select><button class="light del" title="Remove this scan">&#10005;</button></li>').join('') || '<li style="color:var(--muted)">Nothing scanned yet</li>';
+    return;
+  }
+  const rows = [...basket.entries()].reverse();
+  const total = rows.reduce((s, r) => s + r[1], 0);
+  $('basketCount').textContent = total + (total === 1 ? ' item' : ' items');
+  $('basket').innerHTML = rows.map(([n, c]) => '<li data-n="' + esc(n) + '"><span style="flex:1">' + esc(n) + '</span><span class="n">&times; ' + c + '</span><button class="light del" title="Remove one">&#10005;</button></li>').join('') ||
+    '<li style="color:var(--muted)">Nothing scanned yet</li>';
+}
+
+/* ---------- Unknown barcode ---------- */
+function openLearn(raw) {
+  pendingRaw = raw;
+  $('learnRaw').textContent = raw.length > 60 ? raw.slice(0, 60) + '...' : raw;
+  $('learnSearch').value = ''; renderLearn(''); $('modal').classList.remove('hidden');
+  setTimeout(() => $('learnSearch').focus(), 50);
+}
+function renderLearn(q) {
+  const t = q.trim().toLowerCase();
+  const list = items.filter(i => !t || i.name.toLowerCase().indexOf(t) >= 0).slice(0, 40);
+  $('learnList').innerHTML = list.map(i => '<button data-n="' + esc(i.name) + '">' + esc(i.name) + '<small>' + esc(i.sub_container || '') + '</small></button>').join('') ||
+    '<div style="padding:12px;color:var(--muted)">No match</div>';
+}
+async function addNewItem() {
+  const raw = pendingRaw; if (!raw) return;
+  if (!sb || !navigator.onLine) { window.alert('Adding a new item needs a connection. Try again when online.'); return; }
+  const name = (window.prompt('New item name (include size, like 18 gauge needle):') || '').trim(); if (!name) return;
+  const words = name.toLowerCase().split(/[^a-z0-9.]+/).filter(w => w.length > 2 && !/^\d+$/.test(w));
+  const like = items.filter(i => { const n = i.name.toLowerCase(); return words.length && words.filter(w => n.indexOf(w) >= 0).length >= Math.min(2, words.length); }).slice(0, 6);
+  if (like.length && !window.confirm('These look similar:\n\n' + like.map(i => '- ' + i.name).join('\n') + '\n\nIs it the same product from another maker?\n\nOK = go back and pick it from the list (best).\nCancel = it really is a new product.')) { /* continue as new */ } else if (like.length) { $('learnSearch').value = words[0]; renderLearn(words[0]); return; }
+  const cats = [...new Set(items.map(i => i.sub_container).filter(Boolean))].sort();
+  const pick = window.prompt('Which category? Type the number:\n' + cats.map((c, i) => (i + 1) + '. ' + c).join('\n'));
+  const cat = cats[parseInt(pick, 10) - 1]; if (!cat) { window.alert('No category chosen. Nothing added.'); return; }
+  const par = parseInt(window.prompt('Par level (how many should be kept)? Use 0 if unsure:', '0'), 10) || 0;
+  if (!window.confirm('Add new item?\n\n' + name + '\nCategory: ' + cat + '\nPar: ' + par + '\n\nAnd link this barcode to it.')) return;
+  const r = await sb.rpc('add_item', { p_call: user.call, p_name: name, p_category: cat, p_par: par });
+  if (r.error) { window.alert('Not added: ' + r.error.message + (/editor|permission/i.test(r.error.message) ? '' : '')); return; }
+  items.push({ name: r.data || name, sub_container: cat, par_level: par, barcode: null, earliest_expiration: null }); LS.set('items', items); buildIndex();
+  learn(r.data || name);
+}
+function closeLearn() { $('modal').classList.add('hidden'); pendingRaw = null; invPick = false; $('modalTitle').textContent = 'New barcode. Which item is this?'; $('learnRawRow').classList.remove('hidden'); $('learnNew').classList.remove('hidden'); $('learnWarn').classList.remove('hidden'); $('scanInput').focus(); }
+
+async function askManufacturer() {
+  let mans = [];
+  try { const r = await sb.from('manufacturers').select('name').order('name'); mans = (r.data || []).map(x => x.name); } catch (e) {}
+  const txt = 'Who makes this one?\nType the number, or leave blank to skip.\n' + mans.map((m, i) => (i + 1) + '. ' + m).join('\n') + '\n' + (mans.length + 1) + '. Other (type the name next)';
+  const a = window.prompt(txt); if (a == null) return undefined;
+  const n = parseInt(a, 10); if (!a.trim()) return null;
+  if (n >= 1 && n <= mans.length) return mans[n - 1];
+  let nm = n === mans.length + 1 ? window.prompt('Manufacturer name:') : a.trim();
+  nm = (nm || '').trim(); if (!nm) return null;
+  try { await sb.rpc('add_manufacturer', { p_call: user.call, p_name: nm }); } catch (e) {}
+  return nm;
+}
+async function learn(name) {
+  const raw = pendingRaw; if (!raw) return;
+  const p = parseGS1(raw);
+  const key = p.gtin || raw;
+  const it = items.find(i => i.name === name); if (!it) return;
+  const dup = index.get(normKey(key)); const dupName = dup && dup.name !== name ? dup.name : null;
+  if (dupName) { window.alert('This barcode is already linked to "' + dupName + '". A batch editor must unlink it first.'); return; }
+  const msg = 'Link this barcode to:\n\n' + name + '\n\nAre you sure?';
+  if (!window.confirm(msg)) return;
+  const man = (sb && navigator.onLine) ? await askManufacturer() : null; if (man === undefined) return;
+  codes.push({ code: key, item_name: name, manufacturer: man }); LS.set('codes', codes); buildIndex();
+  enqueueOp('link_barcode', { p_call: user.call, p_item: name, p_code: key, p_manufacturer: man });
+  closeLearn();
+  onScan(raw);
+}
+
+/* ---------- Wire up ---------- */
+// A scanner types the whole code in a burst; people type slowly. Detect the burst and submit automatically.
+function burstSubmit(input, handler) {
+  let first = 0, timer = null;
+  input.addEventListener('input', () => {
+    const now = Date.now(); if (input.value.length === 1) first = now;
+    clearTimeout(timer);
+    const len = input.value.length;
+    if (len >= 3 && (now - first) / len < 50) timer = setTimeout(() => { const v = input.value; input.value = ''; handler(v); }, 150);
+  });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); const v = input.value; input.value = ''; handler(v); }
+  });
+}
+
+function init() {
+  burstSubmit($('signInput'), doSignIn);
+  burstSubmit($('scanInput'), onScan);
+  $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
+  $('signOutBtn').onclick = signOut;
+  $('screenHome').onclick = e => { const b = e.target.closest('button[data-go]'); if (!b) return; resetIdle(); baseView = null; const mb = document.querySelector('#modeRow [data-m="' + b.dataset.go + '"]'); if (mb) mb.click(); show('Scan'); };
+  $('menuBtn').onclick = () => { resetIdle(); show('Home'); };
+  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; if (m === 'kit') { kitFrom = null; selAircraft = null; } kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') { inv = new Map(); invSid = null; } renderMode(); renderBasket(); $('banner').className = 'hidden'; invRestore(); resetIdle(); $('scanInput').focus(); } };
+  $('acRow').onclick = e => { const bt = e.target.closest && e.target.closest('button'); if (bt && bt.dataset.open) { baseView = bt.dataset.open; renderAircraft(); resetIdle(); return; } if (bt && bt.dataset.back) { baseView = null; renderAircraft(); resetIdle(); return; } const t = bt && bt.dataset.t; if (t && mode === 'kit') { kitFrom = t; selAircraft = null; kitSel.clear(); if (kit) { kit = null; } if (swap) { swap = null; } renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); return; }
+    if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); invRestore(); resetIdle(); $('scanInput').focus(); } };
+  $('learnSearch').oninput = e => renderLearn(e.target.value);
+  $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
+  $('learnCancel').onclick = closeLearn; $('learnNew').onclick = addNewItem;
+  $('invHand').onclick = () => { resetIdle(); openInvPick(); };
+  $('kitConfirm').onclick = () => { resetIdle(); kitMove(); }; $('kitNew').onclick = () => { resetIdle(); kitNew(); }; $('assetNew').onclick = () => { resetIdle(); assetNew(); };
+  $('toRow').onclick = e => { const b = e.target.closest('button'); if (!b || !b.dataset.to) return; resetIdle(); selAircraft = b.dataset.to; renderKit(); };
+  $('kitInfo').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; resetIdle();
+    if (b.dataset.from) { pickFrom(b.dataset.from); return; }
+    if (b.dataset.kit) { kitSel.clear(); kitScan(b.dataset.kit); return; }
+    if (b.dataset.bag) { kitSel.has(b.dataset.bag) ? kitSel.delete(b.dataset.bag) : kitSel.add(b.dataset.bag); renderKit(); return; }
+    if (b.dataset.clearsel) { kitSel.clear(); renderKit(); return; }
+    if (b.dataset.sw != null && swap) { swap.list[+b.dataset.sw].moved = !b.dataset.no; renderKit(); return; }
+    if (b.dataset.st) assetStatus(b.dataset.st);
+    if (b.dataset.pm) assetPm();
+  };
+  $('invFinish').onclick = () => { resetIdle(); invFinish(); };
+  $('invClear').onclick = () => { invDraftClear(); inv = new Map(); renderInv(); invSid = null; $('invDone').textContent = ''; };
+  $('invList').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const n = b.closest('li').dataset.n, r = inv.get(n); if (!r) return;
+    if (b.dataset.a === 'rm') { inv.delete(n); resetIdle(); renderInv(); return; }
+    if (b.dataset.a === 'date') { resetIdle(); const it = items.find(i => i.name === n); if (!it) return; lastItem = it; lastRaw = ''; askBoxExpiry('', it, null); boxPrompt.inv = true; boxPrompt.change = true; try { $('banner').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e2) {} return; }
+    r.qty = Math.max(0, r.qty + (b.dataset.a === '+' ? 1 : -1)); resetIdle(); renderInv();
+  };
+  $('basket').onclick = e => { const b = e.target.closest('button'); if (b) { resetIdle(); const li = b.closest('li'); delScan(li.dataset.n, li.dataset.id); } };
+  $('basket').onchange = e => { const sel = e.target.closest('select.rsel'); if (sel) { resetIdle(); setReason(sel.value, sel.closest('li').dataset.id); } };
+  $('runBtns').onclick = e => { const r = e.target.dataset && e.target.dataset.r; if (r) { runReason = r; renderRun(); resetIdle(); $('scanInput').focus(); } };
+  $('invList').onchange = e => { const n = e.target.closest('li').dataset.n, r = inv.get(n); if (!r) return; r.qty = Math.max(0, parseInt(e.target.value, 10) || 0); resetIdle(); renderInv(); };
+  $('banner').onclick = async e => {
+    if (boxPrompt && (e.target.id === 'boxOk' || e.target.id === 'boxSame' || e.target.id === 'boxNo')) {
+      const bp = boxPrompt; boxPrompt = null;
+      if (e.target.id === 'boxNo') { $('banner').className = 'hidden'; $('scanInput').focus(); return; }
+      let ym = $('boxExp').value;
+      if (!/^\d{4}-\d{2}(-\d{2})?$/.test(ym)) { boxPrompt = bp; $('scanErr').textContent = 'Pick the date printed on the item (month, day and year).'; return; }
+      lastBoxExp[bp.item.name] = ym;
+      if (bp.inv) {                                    // inventory: just record the date on the count row and the item
+        const full = fullEnd(ym), r = inv.get(bp.item.name);
+        if (r && (bp.change || !r.exp || full < r.exp)) r.exp = full;
+        if (bp.change || !bp.item.earliest_expiration || full < String(bp.item.earliest_expiration).slice(0, 10)) { bp.item.earliest_expiration = full; LS.set('items', items); enqueueOp('set_item_expiration', { p_item: bp.item.name, p_date: full }); }
+        const st2 = statusFor(full);
+        if (r) { if (bp.change) { r.expired = st2 === 'expired' ? r.qty : 0; r.soon = st2 === 'expiring_30' ? r.qty : 0; } else if (st2 === 'expired') r.expired++; else if (st2 === 'expiring_30') r.soon++; }
+        renderInv(); showBanner(bp.item, st2, full, null, false, null); $('scanInput').focus(); return;
+      }
+      if (mode === 'on' && (!bp.item.earliest_expiration || fullEnd(ym) < String(bp.item.earliest_expiration).slice(0, 10))) {   // shelf date follows the earliest batch
+        const full = fullEnd(ym);
+        bp.item.earliest_expiration = full; LS.set('items', items); enqueueOp('set_item_expiration', { p_item: bp.item.name, p_date: full });
+      }
+      if (bp.redo) {                                   // fix the date: take back this group and log it again with the right date
+        const lid = bp.redo, n = grpMembers(lid).length;
+        grpMembers(lid).slice().reverse().forEach(x => delScan1(bp.item.name, x.id));
+        onScan(bp.raw, ym).then(() => { if (n > 1) addQty(n); });
+        $('scanInput').focus(); return;
+      }
+      onScan(bp.raw, ym); $('scanInput').focus(); return;
+    }
+    if (e.target.id === 'unlinkBc') {
+      const lead = scans.find(x => x.id === lastScanId); if (!lead) return;
+      const p = parseGS1(lastRaw), key = p.gtin || lastRaw;
+      if (!sb || !navigator.onLine) { window.alert('Cancelling a barcode needs a connection. Try again when online.'); return; }
+      if (!window.confirm('Cancel this barcode for:\n\n' + lead.name + '\n\nThe scan just made will be taken back, and the next scan will ask which item it is.')) return;
+      const r = await sb.rpc('unlink_barcode', { p_call: user.call, p_code: key });
+      if (r.error) { window.alert('Not cancelled: ' + r.error.message); return; }
+      codes = codes.filter(c => normKey(c.code) !== normKey(key)); LS.set('codes', codes); buildIndex();
+      grpMembers(lastScanId).slice().reverse().forEach(x => delScan1(lead.name, x.id));
+      $('banner').className = 'hidden'; $('scanErr').textContent = 'Barcode cancelled. Scan it again to pick the right item.'; $('scanInput').focus(); return;
+    }
+    if (e.target.id === 'secDate') { ask2ndDate(); return; }
+    if (secPrompt && (e.target.id === 'secOk' || e.target.id === 'secNo')) {
+      const sp = secPrompt;
+      if (e.target.id === 'secNo') { secPrompt = null; const l = scans.find(x => x.id === lastScanId); if (l) showBanner(lastItem, l.st, l.expFull, l.lot, false, l.action); else $('banner').className = 'hidden'; $('scanInput').focus(); return; }
+      const ym = $('secExp').value, n = Math.round(+$('secQty').value);
+      if (!/^\d{4}-\d{2}(-\d{2})?$/.test(ym)) { $('scanErr').textContent = 'Pick the 2nd date (month, day and year).'; return; }
+      if (!(n >= 1) || n > 500) { $('scanErr').textContent = 'Enter how many have this date (1 to 500).'; return; }
+      secPrompt = null; lastBoxExp[sp.item.name] = ym;
+      if (mode === 'on' && (!sp.item.earliest_expiration || fullEnd(ym) < String(sp.item.earliest_expiration).slice(0, 10))) {
+        const full = fullEnd(ym);
+        sp.item.earliest_expiration = full; LS.set('items', items); enqueueOp('set_item_expiration', { p_item: sp.item.name, p_date: full });
+      }
+      onScan(sp.raw, ym).then(() => { if (n > 1) addQty(n); }); $('scanInput').focus(); return;
+    }
+    const qb = e.target.closest && e.target.closest('button[data-q]'); if (qb) { addQty(qb.dataset.q); return; }
+    if (e.target.id === 'chgDateInv') { if (lastItem) { askBoxExpiry(lastRaw, lastItem, null); boxPrompt.inv = true; boxPrompt.change = true; } return; }
+    if (e.target.id === 'addExp' && mode === 'inv') { if (lastItem) { askBoxExpiry(lastRaw, lastItem, null); boxPrompt.inv = true; } return; }
+    if (e.target.id === 'addExp') { const lead = scans.find(x => x.id === lastScanId); if (lead) askBoxExpiry(lead.raw, lead.item, lead.id); return; }
+    if (e.target.id === 'chgDate') { const lead = scans.find(x => x.id === lastScanId); if (lead) askBoxExpiry(lead.raw, lead.item, lead.id); return; }
+    if (e.target.id === 'qtySet') { addQty($('qtyIn').value); return; }
+    const rb = e.target.closest && e.target.closest('button[data-reason]');
+    if (rb && lastScanId) { setReason(rb.dataset.reason); return; }
+    if (e.target.id !== 'expSave' || !lastItem) return;
+    const d = $('expInput').value; if (!d) return;
+    lastItem.earliest_expiration = d; LS.set('items', items);
+    enqueueOp('set_item_expiration', { p_item: lastItem.name, p_date: d });
+    showBanner(lastItem, statusFor(d), d, null, false); $('scanInput').focus();
+  };
+  document.addEventListener('click', e => {
+    if (user && $('modal').classList.contains('hidden') && !/^(INPUT|BUTTON)$/.test(e.target.tagName)) $('scanInput').focus();
+  });
+  // after Save / Set quantity / Add these / +,- / Finish: put the cursor back in the scan box
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button'); if (!b || !user) return;
+    if (!b.closest('#banner, #invList, #invFinish') && b.id !== 'invFinish') return;
+    if (/^(chgDate|secDate|secOk|secNo|boxOk|boxSame|boxNo)$/.test(b.id) && (secPrompt || boxPrompt)) return;
+    setTimeout(() => { if (!secPrompt && !boxPrompt && $('modal').classList.contains('hidden')) $('scanInput').focus(); }, 50);
+  });
+  $('invList').addEventListener('change', () => setTimeout(() => $('scanInput').focus(), 50));
+  ['keydown', 'click', 'touchstart'].forEach(ev => document.addEventListener(ev, resetIdle, { passive: true }));
+  window.addEventListener('online', () => { status(); flush(); });
+  window.addEventListener('offline', status);
+  setInterval(flush, 20000);
+
+  $('cfgSave').onclick = () => {
+    const url = cleanUrl($('cfgUrl').value), key = $('cfgKey').value.trim();
+    if (!/^https:\/\/.+/.test(url) || key.length < 20) { $('cfgErr').textContent = 'Enter the project URL and the public key.'; return; }
+    LS.set('cfg', { url, key }); start();
+  };
+  start();
+}
+
+function cleanUrl(u) {
+  try { return new URL(String(u).trim()).origin; } catch (e) { return String(u).trim().replace(/\/+$/, ''); }   // keeps only https://xxxx.supabase.co
+}
+
+function start() {
+  let cfg = (CONFIG.url && CONFIG.key) ? CONFIG : LS.get('cfg', null);
+  if (cfg) { cfg = { url: cleanUrl(cfg.url), key: String(cfg.key).trim() }; if (!CONFIG.url) LS.set('cfg', cfg); }
+  buildIndex(); renderBasket(); status();
+  if (!cfg) { show('Config'); return; }
+  sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: false } });
+  renderAircraft(); show('SignIn'); loadData(); flush();
+}
+
+init();
+</script>
+</body>
+</html>

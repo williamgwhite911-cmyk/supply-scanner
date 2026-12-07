@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><script>(function(){var P="T:",g=Storage.prototype.getItem,s=Storage.prototype.setItem,r=Storage.prototype.removeItem;Storage.prototype.getItem=function(k){return g.call(this,P+k)};Storage.prototype.setItem=function(k,v){return s.call(this,P+k,v)};Storage.prototype.removeItem=function(k){return r.call(this,P+k)};try{if(!g.call(localStorage,P+"cfg"))s.call(localStorage,P+"cfg",JSON.stringify({url:"https://htruqxptibogqgthlhdf.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh0cnVxeHB0aWJvZ3FndGhsaGRmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2ODE1NDUsImV4cCI6MjExMjI1NzU0NX0.qnoiVHLxFe8lQSPx_SJOgCBiH1d6QNL-ga3LxbmfekE"}))}catch(e){}document.addEventListener("DOMContentLoaded",function(){var b=document.createElement("div");b.textContent="TEST SYSTEM - practice data only - not the real inventory";b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#c00;color:#fff;font:700 13px/22px sans-serif;text-align:center;pointer-events:none";document.body.appendChild(b);document.body.style.paddingTop="22px";document.title="TEST - "+document.title});})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Supply Scanner">
+<title>Kit labels</title>
+<style>
+  body { font-family:-apple-system,system-ui,sans-serif; margin:20px; color:#14202b; }
+  .grid { display:flex; flex-wrap:wrap; gap:14px; }
+  .lbl { border:2px solid #0b3d6b; border-radius:8px; padding:10px 14px; text-align:center; width:260px; page-break-inside:avoid; }
+  .lbl b { display:block; font-size:20px; margin-bottom:4px; }
+  .lbl svg { width:100%; height:auto; }
+  .note { color:#5d6b78; font-size:14px; margin-bottom:14px; }
+  @media print { .noprint { display:none; } body { margin:6mm; } }
+</style></head><body>
+<h1 class="noprint">Kit labels</h1>
+<p class="note noprint">Print this page and stick one label on the outside of each bag or equipment set. The first label is the master AIRCRAFT SWAP barcode for the North Hangar supply room (laminate it). Register kits and assets first with MOVE A KIT on the scan screen. <button onclick="window.print()">Print</button></p>
+<div id="msg" class="note"></div><div class="grid" id="grid"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.100.0/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script>
+(async () => {
+  let cfg = null; try { cfg = JSON.parse(localStorage.getItem('cfg')); } catch (e) {}
+  if (!cfg) { document.getElementById('msg').textContent = 'Open the scan screen once on this device first so it is set up, then come back here.'; return; }
+  const sb = window.supabase.createClient(String(cfg.url).trim().replace(/\/+$/, ''), String(cfg.key).trim());
+  const rs0 = await sb.from('kit_sets').select('name,barcode').order('name'); const r0 = await sb.from('kits').select('name,barcode').order('name'); r0.data = (rs0.data || []).concat(r0.data || []); const r1 = await sb.from('assets').select('asset_type,serial,barcode').order('asset_type');
+  const r = { error: r0.error, data: [{ name:'AIRCRAFT SWAP (master)', barcode:'AIRCRAFT-SWAP' }].concat(r0.data || [], (r1.data || []).map(a => ({ name: a.asset_type + (a.serial ? ' ' + a.serial : ''), barcode: a.barcode }))) };
+  if (r.error || !r.data) { document.getElementById('msg').textContent = 'Could not load kits.'; return; }
+  if (!r.data.length) { document.getElementById('msg').textContent = 'No kits registered yet.'; return; }
+  const g = document.getElementById('grid');
+  r.data.forEach(k => {
+    const d = document.createElement('div'); d.className = 'lbl';
+    d.innerHTML = '<b></b><svg></svg>'; d.querySelector('b').textContent = k.name;
+    g.appendChild(d); JsBarcode(d.querySelector('svg'), k.barcode, { format:'CODE128', displayValue:true, height:70, margin:4 });
+  });
+})();
+</script></body></html>
