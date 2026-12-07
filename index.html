@@ -550,7 +550,8 @@ async function onScan(rawIn, boxExp) {
 function dateRow() {
   const lead = scans.find(x => x.id === lastScanId);
   if (!lead || !lead.boxDate) return '';
-  return '<div style="margin-top:10px;font-size:18px">Date used: <b>' + esc(lead.boxDate.slice(5, 7) + '/' + lead.boxDate.slice(2, 4)) + '</b> <button class="light" id="chgDate" style="margin-left:8px">Wrong date? Change</button></div>';
+  return '<div style="margin-top:10px;font-size:18px">Date used: <b>' + esc(lead.boxDate.slice(5, 7) + '/' + lead.boxDate.slice(2, 4)) + '</b> <button class="light" id="chgDate" style="margin-left:8px">Wrong date? Change</button></div>' +
+    '<div style="margin-top:10px"><button id="secDate" style="font-size:18px;padding:12px 18px">+ 2nd exp date</button> <span style="font-size:14px;margin-left:8px">Total of this item so far: <b>' + scans.filter(x => x.name === lead.name && x.action === lead.action).length + '</b></span></div>';
 }
 function qtyRow() {
   if (!(mode === 'on' || mode === 'off') || !lastScanId) return '';
@@ -558,6 +559,16 @@ function qtyRow() {
   return '<div style="margin-top:12px;font-size:13px">How many of these, with this same date? This scan counts as 1. Type the total, or tap a number.</div>' +
     '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><input id="qtyIn" type="number" inputmode="numeric" min="1" max="500" value="' + n + '" style="width:110px;font-size:24px">' +
     '<button id="qtySet">SET QUANTITY</button>' + [6, 10, 12, 24, 50].map(v => '<button class="light" data-q="' + v + '">' + v + '</button>').join('') + '</div>';
+}
+let secPrompt = null;
+function ask2ndDate() {
+  const lead = scans.find(x => x.id === lastScanId); if (!lead) return;
+  secPrompt = { raw: lead.raw, item: lead.item };
+  const b = $('banner'); b.className = 'unknown';
+  b.innerHTML = '<div class="flag">2ND EXPIRATION DATE</div><div class="name">' + esc(lead.name) + '</div>' +
+    '<div class="meta" style="margin:6px 0">Some are a different batch. Pick that date and how many have it.</div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="month" id="secExp" style="font-size:24px"><input id="secQty" type="number" inputmode="numeric" min="1" max="500" placeholder="How many" style="width:130px;font-size:24px">' +
+    '<button id="secOk">ADD THESE</button><button class="light" id="secNo">Cancel</button></div>';
 }
 function askBoxExpiry(raw, item, redo) {
   boxPrompt = { raw, item, redo: redo || null };
@@ -1054,6 +1065,20 @@ function init() {
         $('scanInput').focus(); return;
       }
       onScan(bp.raw, ym); $('scanInput').focus(); return;
+    }
+    if (e.target.id === 'secDate') { ask2ndDate(); return; }
+    if (secPrompt && (e.target.id === 'secOk' || e.target.id === 'secNo')) {
+      const sp = secPrompt;
+      if (e.target.id === 'secNo') { secPrompt = null; const l = scans.find(x => x.id === lastScanId); if (l) showBanner(lastItem, l.st, l.expFull, l.lot, false, l.action); else $('banner').className = 'hidden'; $('scanInput').focus(); return; }
+      const ym = $('secExp').value, n = Math.round(+$('secQty').value);
+      if (!/^\d{4}-\d{2}$/.test(ym)) { $('scanErr').textContent = 'Pick the month and year of the 2nd date.'; return; }
+      if (!(n >= 1) || n > 500) { $('scanErr').textContent = 'Enter how many have this date (1 to 500).'; return; }
+      secPrompt = null; lastBoxExp[sp.item.name] = ym;
+      if (mode === 'on' && (!sp.item.earliest_expiration || ym + '-01' < String(sp.item.earliest_expiration).slice(0, 7) + '-01')) {
+        const full = ymd(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0));
+        sp.item.earliest_expiration = full; LS.set('items', items); enqueueOp('set_item_expiration', { p_item: sp.item.name, p_date: full });
+      }
+      onScan(sp.raw, ym).then(() => { if (n > 1) addQty(n); }); $('scanInput').focus(); return;
     }
     const qb = e.target.closest && e.target.closest('button[data-q]'); if (qb) { addQty(qb.dataset.q); return; }
     if (e.target.id === 'chgDate') { const lead = scans.find(x => x.id === lastScanId); if (lead) askBoxExpiry(lead.raw, lead.item, lead.id); return; }
