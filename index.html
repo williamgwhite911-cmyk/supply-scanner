@@ -623,7 +623,7 @@ function showBanner(item, st, expiry, lot, askExpiry, action) {
     ((action === 'checkout' || action === 'returned') && closet.has(item.name) ? '<div style="font-size:22px;font-weight:800;margin-top:8px">' + closet.get(item.name) + ' left in the closet</div>' : '') + picker +
     qtyRow() + dateRow() +
     wrongRow() +
-    (st === 'unknown' && lastScanId && (mode === 'on' || mode === 'off') ? '<div style="margin-top:12px"><button id="addExp" style="font-size:20px;padding:14px 20px">Add expiration date</button></div>' : '') +
+    (st === 'unknown' && ((lastScanId && (mode === 'on' || mode === 'off')) || (mode === 'inv' && lastItem)) ? '<div style="margin-top:12px"><button id="addExp" style="font-size:20px;padding:14px 20px">Add expiration date</button></div>' : '') +
     '<div class="meta">' + esc(item.sub_container || '') + (lot ? ' &middot; lot ' + esc(lot) : '') + '</div>' +
     (lastRaw ? '<div class="meta" style="margin-top:6px;font-size:12px;word-break:break-all">scan: ' + esc(lastRaw) + '</div>' : '') +
     (askExpiry ? '<div style="margin-top:12px"><label>Enter the expiration date once and it will be remembered for this item:</label>' +
@@ -677,6 +677,7 @@ function invFinish() {
   const low = rows.filter(r => { const it = items.find(i => i.name === r.item_name) || {}; return it.par_level != null && it.par_level !== '' && r.qty < +it.par_level; });
   $('invDone').innerHTML = '<b>Saved: ' + selAircraft + ', ' + rows.length + ' items.</b>' + (low.length ? '<br>Below par: ' + low.map(r => esc(r.item_name)).join(', ') : '<br>Nothing below par.');
   inv = new Map(); renderInv(); $('banner').className = 'hidden'; beep('ok');
+  $('scanInput').focus(); try { $('scanInput').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
 }
 
 function renderRun() {
@@ -1079,6 +1080,14 @@ function init() {
       let ym = $('boxExp').value;
       if (!/^\d{4}-\d{2}$/.test(ym)) { boxPrompt = bp; $('scanErr').textContent = 'Pick the month and year printed on the item.'; return; }
       lastBoxExp[bp.item.name] = ym;
+      if (bp.inv) {                                    // inventory: just record the date on the count row and the item
+        const full = ymd(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0)), r = inv.get(bp.item.name);
+        if (r && (!r.exp || full < r.exp)) r.exp = full;
+        if (!bp.item.earliest_expiration || full < String(bp.item.earliest_expiration).slice(0, 10)) { bp.item.earliest_expiration = full; LS.set('items', items); enqueueOp('set_item_expiration', { p_item: bp.item.name, p_date: full }); }
+        const st2 = statusFor(full);
+        if (r) { if (st2 === 'expired') r.expired++; else if (st2 === 'expiring_30') r.soon++; }
+        renderInv(); showBanner(bp.item, st2, full, null, false, null); $('scanInput').focus(); return;
+      }
       if (mode === 'on' && (!bp.item.earliest_expiration || ym + '-01' < String(bp.item.earliest_expiration).slice(0, 7) + '-01')) {   // shelf date follows the earliest batch
         const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0); const full = ymd(d);
         bp.item.earliest_expiration = full; LS.set('items', items); enqueueOp('set_item_expiration', { p_item: bp.item.name, p_date: full });
@@ -1117,6 +1126,7 @@ function init() {
       onScan(sp.raw, ym).then(() => { if (n > 1) addQty(n); }); $('scanInput').focus(); return;
     }
     const qb = e.target.closest && e.target.closest('button[data-q]'); if (qb) { addQty(qb.dataset.q); return; }
+    if (e.target.id === 'addExp' && mode === 'inv') { if (lastItem) { askBoxExpiry(lastRaw, lastItem, null); boxPrompt.inv = true; } return; }
     if (e.target.id === 'addExp') { const lead = scans.find(x => x.id === lastScanId); if (lead) askBoxExpiry(lead.raw, lead.item, lead.id); return; }
     if (e.target.id === 'chgDate') { const lead = scans.find(x => x.id === lastScanId); if (lead) askBoxExpiry(lead.raw, lead.item, lead.id); return; }
     if (e.target.id === 'qtySet') { addQty($('qtyIn').value); return; }
