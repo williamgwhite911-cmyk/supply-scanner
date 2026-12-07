@@ -518,6 +518,7 @@ async function onScan(rawIn, boxExp) {
   boxPrompt = null;
   if (!p.expiry && !boxExp && (mode === 'on' || mode === 'off')) {
     if (lastBoxExp[item.name]) boxExp = lastBoxExp[item.name];      // same date as the last one of these: no extra step
+    else if (item.earliest_expiration) boxExp = String(item.earliest_expiration).slice(0, 7);   // date already on file (from the other bag, or earlier): use it, Change button fixes it
     else { askBoxExpiry(raw, item); return; }
   }
 
