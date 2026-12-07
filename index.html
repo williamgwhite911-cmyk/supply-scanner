@@ -476,7 +476,8 @@ function statusFor(exp) {
   return 'ok';
 }
 
-async function onScan(rawIn) {
+let boxPrompt = null, lastBoxExp = {};
+async function onScan(rawIn, boxExp) {
   const raw = String(rawIn || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '').replace(/\r|\n/g, '').trim();
   $('scanErr').textContent = '';
   if (!raw || !user) return;
@@ -501,13 +502,15 @@ async function onScan(rawIn) {
   const p = parseGS1(raw);
   const item = index.get(String(p.gtin || raw).replace(/^0+/, ''));
   if (!item) { openLearn(raw); return; }
+  boxPrompt = null;
+  if (!p.expiry && !boxExp && (mode === 'on' || mode === 'off')) { askBoxExpiry(raw, item); return; }
 
-  let expiry = p.expiry || item.earliest_expiration || null;
+  let expiry = p.expiry || (boxExp ? boxExp + '-01' : null) || item.earliest_expiration || null;
   if (expiry && MONTH_END) { const d = new Date(+expiry.slice(0, 4), +expiry.slice(5, 7), 0); expiry = ymd(d); }   // last day of that month
   const st = statusFor(expiry);
   if (mode === 'inv') { invAdd(item, expiry, p.lot, st, raw); return; }
   const action = mode === 'on' ? 'checkout' : (runReason === 'used' && (st === 'expired' || st === 'expiring_30') ? 'expired_swap' : runReason);
-  const cid = uid(); const sc = { id: cid, name: item.name, action, lot: p.lot || null, exp: p.expiry ? expiry : null, st, expFull: expiry, raw }; scans.push(sc); trackMove(sc, action); lastScanId = cid; lastScanAction = action;
+  const cid = uid(); const sc = { id: cid, name: item.name, action, lot: p.lot || null, exp: (p.expiry || boxExp) ? expiry : null, st, expFull: expiry, raw }; scans.push(sc); trackMove(sc, action); lastScanId = cid; lastScanAction = action;
   closetAdj(item.name, action === 'checkout' ? -1 : action === 'returned' ? 1 : 0); onboardAdj(item.name, action === 'checkout' ? 1 : -1);
   enqueue({
     client_id: cid,
@@ -523,7 +526,7 @@ async function onScan(rawIn) {
     mission_number: $('mission').value.trim() || null
   });
   basket.set(item.name, (basket.get(item.name) || 0) + 1);
-  lastItem = item; lastRaw = raw; renderBasket(); showBanner(item, st, expiry, p.lot, !p.expiry && !item.earliest_expiration, action);
+  lastItem = item; lastRaw = raw; renderBasket(); showBanner(item, st, expiry, p.lot, !p.expiry && !boxExp && !item.earliest_expiration, action);
   beep(st === 'expired' ? 'bad' : /^expiring/.test(st) ? 'warn' : 'ok');
 }
 
@@ -533,6 +536,16 @@ function qtyRow() {
   return '<div style="margin-top:12px;font-size:13px">How many are in this box or pack? This scan counts as 1. Type the total, or tap a number.</div>' +
     '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><input id="qtyIn" type="number" inputmode="numeric" min="1" max="500" value="' + n + '" style="width:110px;font-size:24px">' +
     '<button id="qtySet">SET QUANTITY</button>' + [6, 10, 12, 24, 50].map(v => '<button class="light" data-q="' + v + '">' + v + '</button>').join('') + '</div>';
+}
+function askBoxExpiry(raw, item) {
+  boxPrompt = { raw, item };
+  const last = lastBoxExp[item.name] || (item.earliest_expiration ? String(item.earliest_expiration).slice(0, 7) : '');
+  const pretty = ym => ym ? ym.slice(5, 7) + '/' + ym.slice(2, 4) : '';
+  const b = $('banner'); b.className = 'unknown';
+  b.innerHTML = '<div class="flag">WHAT DATE IS ON THIS BOX?</div><div class="name">' + esc(item.name) + '</div>' +
+    '<div class="meta" style="margin:6px 0">This barcode has no expiration inside it, so look at the box. Two batches can be mixed.</div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="month" id="boxExp" value="' + esc(last) + '" style="font-size:24px">' +
+    '<button id="boxOk">USE THIS DATE</button>' + (last ? '<button class="light" id="boxSame">Same as last: ' + esc(pretty(last)) + '</button>' : '') + '<button class="light" id="boxNo">Cancel</button></div>';
 }
 function showBanner(item, st, expiry, lot, askExpiry, action) {
   const b = $('banner');
@@ -1000,6 +1013,18 @@ function init() {
   $('runBtns').onclick = e => { const r = e.target.dataset && e.target.dataset.r; if (r) { runReason = r; renderRun(); resetIdle(); $('scanInput').focus(); } };
   $('invList').onchange = e => { const n = e.target.closest('li').dataset.n, r = inv.get(n); if (!r) return; r.qty = Math.max(0, parseInt(e.target.value, 10) || 0); resetIdle(); renderInv(); };
   $('banner').onclick = async e => {
+    if (boxPrompt && (e.target.id === 'boxOk' || e.target.id === 'boxSame' || e.target.id === 'boxNo')) {
+      const bp = boxPrompt; boxPrompt = null;
+      if (e.target.id === 'boxNo') { $('banner').className = 'hidden'; $('scanInput').focus(); return; }
+      let ym = $('boxExp').value;
+      if (!/^\d{4}-\d{2}$/.test(ym)) { boxPrompt = bp; $('scanErr').textContent = 'Pick the month and year printed on the box.'; return; }
+      lastBoxExp[bp.item.name] = ym;
+      if (mode === 'on' && (!bp.item.earliest_expiration || ym + '-01' < String(bp.item.earliest_expiration).slice(0, 7) + '-01')) {   // shelf date follows the earliest batch
+        const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0); const full = ymd(d);
+        bp.item.earliest_expiration = full; LS.set('items', items); enqueueOp('set_item_expiration', { p_item: bp.item.name, p_date: full });
+      }
+      onScan(bp.raw, ym); $('scanInput').focus(); return;
+    }
     const qb = e.target.closest && e.target.closest('button[data-q]'); if (qb) { addQty(qb.dataset.q); return; }
     if (e.target.id === 'qtySet') { addQty($('qtyIn').value); return; }
     const rb = e.target.closest && e.target.closest('button[data-reason]');
