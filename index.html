@@ -507,6 +507,8 @@ function statusFor(exp) {
 }
 
 let boxPrompt = null, lastBoxExp = {};
+const fullEnd = v => v.length > 7 ? v : ymd(new Date(+v.slice(0, 4), +v.slice(5, 7), 0));            // a date with a day stays; month only = last day of that month
+const prettyD = v => !v ? '' : v.length > 7 ? v.slice(5, 7) + '/' + v.slice(8, 10) + '/' + v.slice(2, 4) : v.slice(5, 7) + '/' + v.slice(2, 4);
 async function onScan(rawIn, boxExp) {
   const raw = String(rawIn || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '').replace(/\r|\n/g, '').trim();
   $('scanErr').textContent = '';
@@ -535,11 +537,11 @@ async function onScan(rawIn, boxExp) {
   boxPrompt = null;
   if (!p.expiry && !boxExp && (mode === 'on' || mode === 'off')) {
     if (lastBoxExp[item.name]) boxExp = lastBoxExp[item.name];      // same date as the last one of these: no extra step
-    else if (item.earliest_expiration) boxExp = String(item.earliest_expiration).slice(0, 7);   // date already on file (from the other bag, or earlier): use it, Change button fixes it
+    else if (item.earliest_expiration) boxExp = String(item.earliest_expiration).slice(0, 10);   // date already on file (from the other bag, or earlier): use it, Change button fixes it
     else { askBoxExpiry(raw, item); return; }
   }
 
-  let expiry = p.expiry || (boxExp ? boxExp + '-01' : null) || item.earliest_expiration || null;
+  let expiry = p.expiry || (boxExp ? (boxExp.length > 7 ? boxExp : boxExp + '-01') : null) || item.earliest_expiration || null;
   if (expiry && MONTH_END) { const d = new Date(+expiry.slice(0, 4), +expiry.slice(5, 7), 0); expiry = ymd(d); }   // last day of that month
   const st = statusFor(expiry);
   if (mode === 'inv') { invAdd(item, expiry, p.lot, st, raw); return; }
@@ -567,7 +569,7 @@ async function onScan(rawIn, boxExp) {
 function dateRow() {
   const lead = scans.find(x => x.id === lastScanId);
   if (!lead || !lead.boxDate) return '';
-  return '<div style="margin-top:10px;font-size:18px">Exp date: <b>' + esc(lead.boxDate.slice(5, 7) + '/' + lead.boxDate.slice(2, 4)) + '</b> <button class="light" id="chgDate" style="margin-left:8px">Wrong date? Change</button></div>' +
+  return '<div style="margin-top:10px;font-size:18px">Exp date: <b>' + esc(prettyD(lead.boxDate)) + '</b> <button class="light" id="chgDate" style="margin-left:8px">Wrong date? Change</button></div>' +
     '<div style="margin-top:10px"><button id="secDate" style="font-size:18px;padding:12px 18px">+ 2nd exp date</button> <span style="font-size:14px;margin-left:8px">Total of this item so far: <b>' + scans.filter(x => x.name === lead.name && x.action === lead.action).length + '</b></span></div>';
 }
 function wrongRow() {
@@ -590,17 +592,17 @@ function ask2ndDate() {
   const b = $('banner'); b.className = 'unknown';
   b.innerHTML = '<div class="flag">2ND EXPIRATION DATE</div><div class="name">' + esc(lead.name) + '</div>' +
     '<div class="meta" style="margin:6px 0">Some are a different batch. Pick that date and how many have it.</div>' +
-    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="month" id="secExp" style="font-size:24px"><input id="secQty" type="number" inputmode="numeric" min="1" max="500" placeholder="How many" style="width:130px;font-size:24px">' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="secExp" style="font-size:24px"><input id="secQty" type="number" inputmode="numeric" min="1" max="500" placeholder="How many" style="width:130px;font-size:24px">' +
     '<button id="secOk">ADD THESE</button><button class="light" id="secNo">Cancel</button></div>';
 }
 function askBoxExpiry(raw, item, redo) {
   boxPrompt = { raw, item, redo: redo || null };
-  const last = lastBoxExp[item.name] || (item.earliest_expiration ? String(item.earliest_expiration).slice(0, 7) : '');
-  const pretty = ym => ym ? ym.slice(5, 7) + '/' + ym.slice(2, 4) : '';
+  const last = lastBoxExp[item.name] || (item.earliest_expiration ? String(item.earliest_expiration).slice(0, 10) : '');
+  const pretty = prettyD;
   const b = $('banner'); b.className = 'unknown';
   b.innerHTML = '<div class="flag">WHAT DATE IS PRINTED ON THIS ITEM?</div><div class="name">' + esc(item.name) + '</div>' +
     '<div class="meta" style="margin:6px 0">This barcode has no expiration inside it, so read the date printed on the item. Two batches can be mixed.</div>' +
-    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="month" id="boxExp" value="' + esc(last) + '" style="font-size:24px">' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="boxExp" value="' + esc(last) + '" style="font-size:24px">' +
     '<button id="boxOk">USE THIS DATE</button>' + (last ? '<button class="light" id="boxSame">Same as last: ' + esc(pretty(last)) + '</button>' : '') + '<button class="light" id="boxNo">Cancel</button></div>';
 }
 function showBanner(item, st, expiry, lot, askExpiry, action) {
@@ -1078,18 +1080,18 @@ function init() {
       const bp = boxPrompt; boxPrompt = null;
       if (e.target.id === 'boxNo') { $('banner').className = 'hidden'; $('scanInput').focus(); return; }
       let ym = $('boxExp').value;
-      if (!/^\d{4}-\d{2}$/.test(ym)) { boxPrompt = bp; $('scanErr').textContent = 'Pick the month and year printed on the item.'; return; }
+      if (!/^\d{4}-\d{2}(-\d{2})?$/.test(ym)) { boxPrompt = bp; $('scanErr').textContent = 'Pick the date printed on the item (month, day and year).'; return; }
       lastBoxExp[bp.item.name] = ym;
       if (bp.inv) {                                    // inventory: just record the date on the count row and the item
-        const full = ymd(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0)), r = inv.get(bp.item.name);
+        const full = fullEnd(ym), r = inv.get(bp.item.name);
         if (r && (!r.exp || full < r.exp)) r.exp = full;
         if (!bp.item.earliest_expiration || full < String(bp.item.earliest_expiration).slice(0, 10)) { bp.item.earliest_expiration = full; LS.set('items', items); enqueueOp('set_item_expiration', { p_item: bp.item.name, p_date: full }); }
         const st2 = statusFor(full);
         if (r) { if (st2 === 'expired') r.expired++; else if (st2 === 'expiring_30') r.soon++; }
         renderInv(); showBanner(bp.item, st2, full, null, false, null); $('scanInput').focus(); return;
       }
-      if (mode === 'on' && (!bp.item.earliest_expiration || ym + '-01' < String(bp.item.earliest_expiration).slice(0, 7) + '-01')) {   // shelf date follows the earliest batch
-        const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0); const full = ymd(d);
+      if (mode === 'on' && (!bp.item.earliest_expiration || fullEnd(ym) < String(bp.item.earliest_expiration).slice(0, 10))) {   // shelf date follows the earliest batch
+        const full = fullEnd(ym);
         bp.item.earliest_expiration = full; LS.set('items', items); enqueueOp('set_item_expiration', { p_item: bp.item.name, p_date: full });
       }
       if (bp.redo) {                                   // fix the date: take back this group and log it again with the right date
@@ -1116,11 +1118,11 @@ function init() {
       const sp = secPrompt;
       if (e.target.id === 'secNo') { secPrompt = null; const l = scans.find(x => x.id === lastScanId); if (l) showBanner(lastItem, l.st, l.expFull, l.lot, false, l.action); else $('banner').className = 'hidden'; $('scanInput').focus(); return; }
       const ym = $('secExp').value, n = Math.round(+$('secQty').value);
-      if (!/^\d{4}-\d{2}$/.test(ym)) { $('scanErr').textContent = 'Pick the month and year of the 2nd date.'; return; }
+      if (!/^\d{4}-\d{2}(-\d{2})?$/.test(ym)) { $('scanErr').textContent = 'Pick the 2nd date (month, day and year).'; return; }
       if (!(n >= 1) || n > 500) { $('scanErr').textContent = 'Enter how many have this date (1 to 500).'; return; }
       secPrompt = null; lastBoxExp[sp.item.name] = ym;
-      if (mode === 'on' && (!sp.item.earliest_expiration || ym + '-01' < String(sp.item.earliest_expiration).slice(0, 7) + '-01')) {
-        const full = ymd(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0));
+      if (mode === 'on' && (!sp.item.earliest_expiration || fullEnd(ym) < String(sp.item.earliest_expiration).slice(0, 10))) {
+        const full = fullEnd(ym);
         sp.item.earliest_expiration = full; LS.set('items', items); enqueueOp('set_item_expiration', { p_item: sp.item.name, p_date: full });
       }
       onScan(sp.raw, ym).then(() => { if (n > 1) addQty(n); }); $('scanInput').focus(); return;
