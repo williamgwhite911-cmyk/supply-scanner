@@ -343,7 +343,7 @@ function status() {
     '<span>' + (online ? '<span class="pill ok">Online</span>' : '<span class="pill warn">Offline: scans are saved on this device</span>') + '</span>' +
     '<span>' + (pend ? '<span class="pill warn">' + pend + ' waiting to upload</span> ' : '') +
     (rej ? '<span class="pill bad">' + rej + ' rejected</span>' : '') + '</span>' +
-    '<span>' + items.length + ' items loaded &middot; version 2026-12-07 b<a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
+    '<span>' + items.length + ' items loaded &middot; version 2026-12-07 c<a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
     (loadErr ? '<div style="flex-basis:100%;color:var(--bad)">' + esc(loadErr) + '</div>' : '');
   const rl = $('reloadLink'); if (rl) rl.onclick = e => { e.preventDefault(); loadData(); };
   const rs = $('resetLink'); if (rs) rs.onclick = e => { e.preventDefault(); try { localStorage.removeItem('cfg'); } catch (x) {} location.reload(); };
@@ -834,7 +834,7 @@ function renderKit() {
   }
   info.innerHTML = '<b>' + esc(kit.name) + '</b> ' + (kit.location === 'MIXED' ? 'is split between places' : 'is at <b>' + esc(AC_NAME[kit.location] || kit.location) + '</b>') +
     (kit.kind === 'asset' ? '. Status: <b>' + esc(STATUS_TXT[kit.status] || kit.status) + '</b><div class="row" style="flex-wrap:wrap;gap:8px;margin:8px 0">' +
-      Object.keys(STATUS_TXT).map(k => '<button data-st="' + k + '" class="' + (kit.status === k ? '' : 'light') + '">' + STATUS_TXT[k] + '</button>').join('') + '</div>' : '.') +
+      Object.keys(STATUS_TXT).map(k => '<button data-st="' + k + '" class="' + (kit.status === k ? '' : 'light') + '">' + STATUS_TXT[k] + '</button>').join('') + '<button data-pm="1" class="light">Annual PM done today</button></div><div>' + pmText(kit.last_pm) + '</div>' : '.') +
     (dest ? '<br>Move to <b>' + esc(dest) + '</b>?' : '<br>Now pick where it is going.');
   cf.classList.toggle('hidden', !(dest && selAircraft !== kit.location));
   if (dest && selAircraft === kit.location) info.innerHTML += '<br><span class="low">That is where it already is.</span>';
@@ -869,7 +869,7 @@ async function kitScan(raw) {
     if ((r.error || !r.data || !r.data.id) && !isAsset) { kit = null; renderKit(); if (await assetLink(raw)) return; }
     if (r.error || !r.data || !r.data.id) { kit = null; renderKit(); $('kitMsg').innerHTML = '<span class="low">Not found: ' + esc(raw) + '. Use Register a new kit or Register an asset.</span>'; beep('bad'); return; }
     const d = r.data;
-    kit = isAsset ? { kind:'asset', id:d.id, name:d.asset_type + (d.serial ? ' ' + d.serial : ' ' + d.barcode), barcode:d.barcode, location:d.location, status:d.status }
+    kit = isAsset ? { kind:'asset', id:d.id, name:d.asset_type + (d.serial ? ' ' + d.serial : ' ' + d.barcode), barcode:d.barcode, location:d.location, status:d.status, last_pm:d.last_pm }
                   : { kind:'kit', id:d.id, name:d.name, barcode:d.barcode, location:d.location };
     renderKit(); beep('ok');
   } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection. Moves need the internet.</span>'; beep('bad'); }
@@ -919,7 +919,7 @@ async function assetNew() {
   try {
     const r = await sb.rpc('register_asset', { p_type: type, p_serial: serial, p_call: user.call, p_loc: selAircraft || 'CLOSET' });
     if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
-    const d = r.data; kit = { kind:'asset', id:d.id, name:d.asset_type + (d.serial ? ' ' + d.serial : ' ' + d.barcode), barcode:d.barcode, location:d.location, status:d.status };
+    const d = r.data; kit = { kind:'asset', id:d.id, name:d.asset_type + (d.serial ? ' ' + d.serial : ' ' + d.barcode), barcode:d.barcode, location:d.location, status:d.status, last_pm:d.last_pm };
     renderKit(); $('kitMsg').innerHTML = 'Registered at ' + esc(AC_NAME[d.location] || d.location) + '. Its barcode is <b>' + esc(d.barcode) + '</b>. Print labels on the Kits page.';
   } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
 }
@@ -931,10 +931,25 @@ async function assetLink(raw) {
   try {
     const r = await sb.rpc('link_asset', { p_barcode: raw.trim(), p_type: type, p_serial: serial, p_call: user.call, p_loc: selAircraft || 'CLOSET' });
     if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; beep('bad'); return true; }
-    const d = r.data; kit = { kind:'asset', id:d.id, name:d.asset_type + ' ' + (d.serial || d.barcode), barcode:d.barcode, location:d.location, status:d.status };
+    const d = r.data; kit = { kind:'asset', id:d.id, name:d.asset_type + ' ' + (d.serial || d.barcode), barcode:d.barcode, location:d.location, status:d.status, last_pm:d.last_pm };
     renderKit(); beep('ok'); $('kitMsg').innerHTML = 'Linked barcode <b>' + esc(d.barcode) + '</b> to serial <b>' + esc(d.serial || '') + '</b>.';
   } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; beep('bad'); }
   return true;
+}
+function pmText(d) {
+  if (!d) return 'Annual PM: <span class="low">no PM recorded</span>';
+  const due = new Date(d + 'T00:00:00'); due.setFullYear(due.getFullYear() + 1);
+  const days = Math.round((due - new Date()) / 86400000), ds = due.toLocaleDateString([], { month:'short', day:'numeric', year:'numeric' });
+  return 'Annual PM: last ' + esc(d) + ', due <b>' + ds + '</b>' + (days < 0 ? ' <span class="low">(OVERDUE)</span>' : days <= 30 ? ' <span class="low">(due soon)</span>' : '');
+}
+async function assetPm() {
+  if (!kit || kit.kind !== 'asset') return;
+  if (!window.confirm('Record annual preventive maintenance as done today for ' + kit.name + '?')) return;
+  try {
+    const r = await sb.rpc('set_asset_pm', { p_barcode: kit.barcode, p_date: null, p_call: user.call });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; return; }
+    kit.last_pm = r.data.last_pm; renderKit(); beep('ok');
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
 }
 async function assetStatus(st) {
   if (!kit || kit.kind !== 'asset') return;
@@ -1130,6 +1145,7 @@ function init() {
     if (b.dataset.clearsel) { kitSel.clear(); renderKit(); return; }
     if (b.dataset.sw != null && swap) { swap.list[+b.dataset.sw].moved = !b.dataset.no; renderKit(); return; }
     if (b.dataset.st) assetStatus(b.dataset.st);
+    if (b.dataset.pm) assetPm();
   };
   $('invFinish').onclick = () => { resetIdle(); invFinish(); };
   $('invClear').onclick = () => { invDraftClear(); inv = new Map(); renderInv(); invSid = null; $('invDone').textContent = ''; };
