@@ -663,6 +663,7 @@ function renderInv() {
     return '<li data-n="' + esc(n) + '"><div class="nm">' + esc(n) + '<small>' + (it.par_level != null && it.par_level !== '' ? 'par ' + esc(it.par_level) : '') +
       (r.exp ? ' &middot; earliest exp ' + esc(r.exp) : '') + (r.expired ? ' &middot; <span class="low">' + r.expired + ' expired</span>' : '') +
       (r.soon ? ' &middot; ' + r.soon + ' within 30 days' : '') + (low ? ' &middot; <span class="low">below par</span>' : '') + (onboardLoc && onboardLoc === selAircraft ? ' &middot; system expects ' + (onboard.get(n) || 0) + (acPar.has(n) ? ' of ' + acPar.get(n) : '') : '') + '</small></div>' +
+      '<button class="light" data-a="date" style="font-size:16px;padding:8px 10px;white-space:nowrap">' + (r.exp ? 'Exp ' + esc(prettyD(r.exp)) + ' &#9998;' : '+ Exp date') + '</button>' +
       '<button class="light stp" data-a="-">&minus;</button><input class="qty" type="number" inputmode="numeric" min="0" value="' + r.qty + '"><button class="light stp" data-a="+">+</button><button class="light del" data-a="rm" title="Remove item">&#10005;</button></li>';
   }).join('') || ('<li style="color:var(--muted)">Scan items, or tap Count by hand. This is a fresh count: it starts empty and shows what you scan now.</li>' + expectedList());
 }
@@ -1080,6 +1081,7 @@ function init() {
   $('invList').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const n = b.closest('li').dataset.n, r = inv.get(n); if (!r) return;
     if (b.dataset.a === 'rm') { inv.delete(n); resetIdle(); renderInv(); return; }
+    if (b.dataset.a === 'date') { resetIdle(); const it = items.find(i => i.name === n); if (!it) return; lastItem = it; lastRaw = ''; askBoxExpiry('', it, null); boxPrompt.inv = true; boxPrompt.change = true; try { $('banner').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e2) {} return; }
     r.qty = Math.max(0, r.qty + (b.dataset.a === '+' ? 1 : -1)); resetIdle(); renderInv();
   };
   $('basket').onclick = e => { const b = e.target.closest('button'); if (b) { resetIdle(); const li = b.closest('li'); delScan(li.dataset.n, li.dataset.id); } };
