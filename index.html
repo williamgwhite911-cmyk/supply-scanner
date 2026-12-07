@@ -1094,6 +1094,14 @@ function init() {
   document.addEventListener('click', e => {
     if (user && $('modal').classList.contains('hidden') && !/^(INPUT|BUTTON)$/.test(e.target.tagName)) $('scanInput').focus();
   });
+  // after Save / Set quantity / Add these / +,- / Finish: put the cursor back in the scan box
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button'); if (!b || !user) return;
+    if (!b.closest('#banner, #invList, #invFinish') && b.id !== 'invFinish') return;
+    if (/^(chgDate|secDate|secOk|secNo|boxOk|boxSame|boxNo)$/.test(b.id) && (secPrompt || boxPrompt)) return;
+    setTimeout(() => { if (!secPrompt && !boxPrompt && $('modal').classList.contains('hidden')) $('scanInput').focus(); }, 50);
+  });
+  $('invList').addEventListener('change', () => setTimeout(() => $('scanInput').focus(), 50));
   ['keydown', 'click', 'touchstart'].forEach(ev => document.addEventListener(ev, resetIdle, { passive: true }));
   window.addEventListener('online', () => { status(); flush(); });
   window.addEventListener('offline', status);
