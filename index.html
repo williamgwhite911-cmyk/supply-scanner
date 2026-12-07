@@ -295,7 +295,7 @@ let onboard = new Map(), onboardLoc = null;   // items aboard the selected aircr
 let closet = new Map();      // item name -> units left in the closet (from the last closet count)
 let lastScanId = null, lastScanAction = null;
 let runReason = 'used';       // reason applied to each REMOVE scan
-const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North Medication Bag', SOUTH:'South Medication Bag', 'NORTH-STORE':'North Storage', 'SOUTH-STORE':'South Storage', 'NORTH-AIRWAY':'North Airway Bag', 'NORTH-ICU':'North ICU Bag', 'NORTH-HANDTEVY':'North Handtevy Bag', 'SOUTH-AIRWAY':'South Airway Bag', 'SOUTH-ICU':'South ICU Bag', 'SOUTH-HANDTEVY':'South Handtevy Bag' };
+const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North Medication Bag', SOUTH:'South Medication Bag', 'NORTH-STORE':'North Stock Room', 'SOUTH-STORE':'South Stock Room', 'NORTH-AIRWAY':'North Airway Bag', 'NORTH-ICU':'North ICU Bag', 'NORTH-HANDTEVY':'North Handtevy Bag', 'SOUTH-AIRWAY':'South Airway Bag', 'SOUTH-ICU':'South ICU Bag', 'SOUTH-HANDTEVY':'South Handtevy Bag' };
 const REASONS = [['used','Used on patient'],['expired_swap','Expired'],['damaged','Damaged'],['returned','Returned'],['missing','Missing']];
 let scans = [];               // one entry per scan: { id, name }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
