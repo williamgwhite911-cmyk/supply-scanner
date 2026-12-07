@@ -606,6 +606,7 @@ function showBanner(item, st, expiry, lot, askExpiry, action) {
     ((action === 'checkout' || action === 'returned') && closet.has(item.name) ? '<div style="font-size:22px;font-weight:800;margin-top:8px">' + closet.get(item.name) + ' left in the closet</div>' : '') + picker +
     qtyRow() + dateRow() +
     wrongRow() +
+    (st === 'unknown' && lastScanId && (mode === 'on' || mode === 'off') ? '<div style="margin-top:12px"><button id="addExp" style="font-size:20px;padding:14px 20px">Add expiration date</button></div>' : '') +
     '<div class="meta">' + esc(item.sub_container || '') + (lot ? ' &middot; lot ' + esc(lot) : '') + '</div>' +
     (lastRaw ? '<div class="meta" style="margin-top:6px;font-size:12px;word-break:break-all">scan: ' + esc(lastRaw) + '</div>' : '') +
     (askExpiry ? '<div style="margin-top:12px"><label>Enter the expiration date once and it will be remembered for this item:</label>' +
@@ -1099,6 +1100,7 @@ function init() {
       onScan(sp.raw, ym).then(() => { if (n > 1) addQty(n); }); $('scanInput').focus(); return;
     }
     const qb = e.target.closest && e.target.closest('button[data-q]'); if (qb) { addQty(qb.dataset.q); return; }
+    if (e.target.id === 'addExp') { const lead = scans.find(x => x.id === lastScanId); if (lead) askBoxExpiry(lead.raw, lead.item, lead.id); return; }
     if (e.target.id === 'chgDate') { const lead = scans.find(x => x.id === lastScanId); if (lead) askBoxExpiry(lead.raw, lead.item, lead.id); return; }
     if (e.target.id === 'qtySet') { addQty($('qtyIn').value); return; }
     const rb = e.target.closest && e.target.closest('button[data-reason]');
