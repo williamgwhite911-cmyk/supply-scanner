@@ -553,6 +553,12 @@ function dateRow() {
   return '<div style="margin-top:10px;font-size:18px">Exp date: <b>' + esc(lead.boxDate.slice(5, 7) + '/' + lead.boxDate.slice(2, 4)) + '</b> <button class="light" id="chgDate" style="margin-left:8px">Wrong date? Change</button></div>' +
     '<div style="margin-top:10px"><button id="secDate" style="font-size:18px;padding:12px 18px">+ 2nd exp date</button> <span style="font-size:14px;margin-left:8px">Total of this item so far: <b>' + scans.filter(x => x.name === lead.name && x.action === lead.action).length + '</b></span></div>';
 }
+function wrongRow() {
+  if (!lastRaw || !lastScanId || mode === 'kit') return '';
+  const p = parseGS1(lastRaw), key = normKey(p.gtin || lastRaw);
+  if (!codes.some(c => normKey(c.code) === key)) return '';
+  return '<div style="margin-top:12px"><button class="danger" id="unlinkBc">Wrong item? Cancel this barcode</button></div>';
+}
 function qtyRow() {
   if (!(mode === 'on' || mode === 'off') || !lastScanId) return '';
   const n = grpMembers(lastScanId).length;
@@ -599,6 +605,7 @@ function showBanner(item, st, expiry, lot, askExpiry, action) {
     (action && action !== null && onboardLoc && onboardLoc === selAircraft && mode !== 'inv' ? '<div style="font-size:20px;font-weight:800;margin-top:8px">' + esc(where) + ' now has ' + (onboard.get(item.name) || 0) + ' of this item</div>' + parBar(item.name) : '') +
     ((action === 'checkout' || action === 'returned') && closet.has(item.name) ? '<div style="font-size:22px;font-weight:800;margin-top:8px">' + closet.get(item.name) + ' left in the closet</div>' : '') + picker +
     qtyRow() + dateRow() +
+    wrongRow() +
     '<div class="meta">' + esc(item.sub_container || '') + (lot ? ' &middot; lot ' + esc(lot) : '') + '</div>' +
     (lastRaw ? '<div class="meta" style="margin-top:6px;font-size:12px;word-break:break-all">scan: ' + esc(lastRaw) + '</div>' : '') +
     (askExpiry ? '<div style="margin-top:12px"><label>Enter the expiration date once and it will be remembered for this item:</label>' +
@@ -1065,6 +1072,17 @@ function init() {
         $('scanInput').focus(); return;
       }
       onScan(bp.raw, ym); $('scanInput').focus(); return;
+    }
+    if (e.target.id === 'unlinkBc') {
+      const lead = scans.find(x => x.id === lastScanId); if (!lead) return;
+      const p = parseGS1(lastRaw), key = p.gtin || lastRaw;
+      if (!sb || !navigator.onLine) { window.alert('Cancelling a barcode needs a connection. Try again when online.'); return; }
+      if (!window.confirm('Cancel this barcode for:\n\n' + lead.name + '\n\nThe scan just made will be taken back, and the next scan will ask which item it is.')) return;
+      const r = await sb.rpc('unlink_barcode', { p_call: user.call, p_code: key });
+      if (r.error) { window.alert('Not cancelled: ' + r.error.message); return; }
+      codes = codes.filter(c => normKey(c.code) !== normKey(key)); LS.set('codes', codes); buildIndex();
+      grpMembers(lastScanId).slice().reverse().forEach(x => delScan1(lead.name, x.id));
+      $('banner').className = 'hidden'; $('scanErr').textContent = 'Barcode cancelled. Scan it again to pick the right item.'; $('scanInput').focus(); return;
     }
     if (e.target.id === 'secDate') { ask2ndDate(); return; }
     if (secPrompt && (e.target.id === 'secOk' || e.target.id === 'secNo')) {
