@@ -288,7 +288,18 @@ function invAutosave() {
   if (!invSid) invSid = (crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).padStart(12, '0').slice(-12));
   const ops = LS.get('pendingOps', []).filter(o => !(o.fn === 'save_inventory_live' && o.args.p_session === invSid));   // only the newest version of this count waits in line
   ops.push({ fn: 'save_inventory_live', args: { p_session: invSid, p_location: selAircraft, p_call: user.call, p_rows: invRows() } }); LS.set('pendingOps', ops); flush();
+  LS.set('invDraft', { sid: invSid, loc: selAircraft, call: user.call, t: Date.now(), rows: [...inv.entries()] });   // keeps the count on this device so an update, reload or mode change does not lose it
 }
+const INV_DRAFT_MAX_MS = 12 * 3600 * 1000;
+function invRestore() {   // pick up the count in progress after an update / reload / sign-out
+  if (mode !== 'inv' || !user || !selAircraft || inv.size) return;
+  const d = LS.get('invDraft', null);
+  if (!d || !d.sid || d.loc !== selAircraft || d.call !== user.call || !Array.isArray(d.rows) || !d.rows.length || Date.now() - d.t > INV_DRAFT_MAX_MS) return;
+  inv = new Map(d.rows); invSid = d.sid; renderInv();
+  const tm = new Date(d.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  $('invDone').textContent = 'Picked up your count at ' + selAircraft + ' from ' + tm + ' (' + inv.size + ' items). Tap Start over for a fresh count.';
+}
+function invDraftClear() { try { localStorage.removeItem('invDraft'); } catch (e) {} }
 let inv = new Map();       // inventory mode: item name -> { qty, exp, expired, soon }
 let invPick = false;
 let items = LS.get('items', []);
@@ -332,7 +343,7 @@ function status() {
     '<span>' + (online ? '<span class="pill ok">Online</span>' : '<span class="pill warn">Offline: scans are saved on this device</span>') + '</span>' +
     '<span>' + (pend ? '<span class="pill warn">' + pend + ' waiting to upload</span> ' : '') +
     (rej ? '<span class="pill bad">' + rej + ' rejected</span>' : '') + '</span>' +
-    '<span>' + items.length + ' items loaded &middot; version 2026-12-06 g <a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
+    '<span>' + items.length + ' items loaded &middot; version 2026-12-07 a<a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
     (loadErr ? '<div style="flex-basis:100%;color:var(--bad)">' + esc(loadErr) + '</div>' : '');
   const rl = $('reloadLink'); if (rl) rl.onclick = e => { e.preventDefault(); loadData(); };
   const rs = $('resetLink'); if (rs) rs.onclick = e => { e.preventDefault(); try { localStorage.removeItem('cfg'); } catch (x) {} location.reload(); };
@@ -358,7 +369,13 @@ async function loadData() {
     if (b.error) loadErr += (loadErr ? ' | ' : '') + 'aircraft: ' + (b.error.message || b.error.code || 'error');
     else if (b.data && b.data.length) { aircraft = b.data.map(r => r.tail); LS.set('aircraft', aircraft); }
     const cb = await sb.from('item_barcodes').select('code,item_name,manufacturer').eq('active', true).limit(5000);
-    if (!cb.error && cb.data) { codes = cb.data; LS.set('codes', codes); }
+    if (cb.error) loadErr += (loadErr ? ' | ' : '') + 'barcode list: ' + (cb.error.message || cb.error.code || 'error');
+    else if (cb.data) {
+      // the shared list wins, but barcodes this device linked and has not uploaded yet stay in place
+      const waiting = LS.get('pendingOps', []).filter(o => o.fn === 'link_barcode' && o.args && o.args.p_code).map(o => ({ code: o.args.p_code, item_name: o.args.p_item, manufacturer: o.args.p_manufacturer }));
+      codes = cb.data.concat(waiting.filter(w => !cb.data.some(c => normKey(c.code) === normKey(w.code))));
+      LS.set('codes', codes);
+    }
     const c = await sb.rpc('closet_stock');
     if (!c.error && c.data) { closet = new Map(c.data.map(r => [r.item_name, +r.on_hand])); }
   } catch (e) { loadErr = 'Could not reach the database: ' + (e.message || e); }
@@ -536,7 +553,7 @@ async function onScan(rawIn, boxExp) {
     const cid1 = uid(); const sc1 = { id: cid1, name: sheetItem.name, action: runReason }; scans.push(sc1); trackMove(sc1, runReason); lastScanId = cid1; lastScanAction = runReason; onboardAdj(sheetItem.name, -1); if (runReason === 'returned') closetAdj(sheetItem.name, 1);
     enqueue({ client_id: cid1, action:runReason, scanned_at:new Date().toISOString(), call_number:user.call, aircraft:selAircraft, item_name:sheetItem.name,
               raw_scan:raw, lot:null, expiration_date:null, expiry_status:'unknown', mission_number:$('mission').value.trim() || null });
-    basket.set(sheetItem.name, (basket.get(sheetItem.name) || 0) + 1);
+    basket.set(sheetItem.name, (basket.get(sheetItem.name) || 0) + 1); tallyAdj(runReason, sheetItem.name, 1);
     lastItem = sheetItem; lastRaw = raw; renderBasket(); showBanner(sheetItem, 'ok', null, null, false, runReason);
     beep('ok'); return;
   }
@@ -570,7 +587,7 @@ async function onScan(rawIn, boxExp) {
     expiry_status: st,
     mission_number: $('mission').value.trim() || null
   });
-  basket.set(item.name, (basket.get(item.name) || 0) + 1);
+  basket.set(item.name, (basket.get(item.name) || 0) + 1); tallyAdj(action, item.name, 1);
   lastItem = item; lastRaw = raw; renderBasket(); showBanner(item, st, expiry, p.lot, !p.expiry && !boxExp && !item.earliest_expiration, action);
   beep(st === 'expired' ? 'bad' : /^expiring/.test(st) ? 'warn' : 'ok');
 }
@@ -614,6 +631,27 @@ function askBoxExpiry(raw, item, redo) {
     '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="boxExp" value="' + esc(last) + '" style="font-size:24px">' +
     '<button id="boxOk">USE THIS DATE</button>' + (last ? '<button class="light" id="boxSame">Same as last: ' + esc(pretty(last)) + '</button>' : '') + '<button class="light" id="boxNo">Cancel</button></div>';
 }
+/* Running total per item for today at this location. Kept on the device so it survives the 2-minute auto sign-out, a location change or a reload. */
+function tallyKey(action, name) { return (action === 'checkout' ? 'on' : 'off') + '|' + selAircraft + '|' + name; }
+function tallyGet(action, name) {
+  const t = LS.get('tally', null); if (!t || t.day !== ymd(new Date())) return 0;
+  return t.m[tallyKey(action, name)] || 0;
+}
+function tallyAdj(action, name, delta) {
+  if (!selAircraft) return;
+  let t = LS.get('tally', null); if (!t || t.day !== ymd(new Date())) t = { day: ymd(new Date()), m: {} };
+  const k = tallyKey(action, name); const v = (t.m[k] || 0) + delta;
+  if (v > 0) t.m[k] = v; else delete t.m[k];
+  LS.set('tally', t);
+}
+function runningTotal(item) {
+  let n = 0, lbl = '';
+  if (mode === 'inv') { n = (inv.get(item.name) || {}).qty; lbl = 'Counted so far'; }
+  else if (mode === 'on') { n = tallyGet('checkout', item.name); lbl = 'Scanned out to ' + selAircraft + ' today'; }
+  else if (mode === 'off') { n = tallyGet('used', item.name); lbl = 'Taken off ' + selAircraft + ' today'; }
+  if (!n) return '';
+  return '<div style="font-size:20px;font-weight:800;margin-top:8px">' + esc(lbl) + ': <span style="font-size:56px;line-height:1;vertical-align:middle">' + n + '</span></div>';
+}
 function showBanner(item, st, expiry, lot, askExpiry, action) {
   const b = $('banner');
   const REASON_TXT = { used:'LOGGED: USED ON PATIENT', expired_swap:'LOGGED: EXPIRED', damaged:'LOGGED: DAMAGED', returned:'LOGGED: RETURNED', missing:'LOGGED: MISSING' };
@@ -630,6 +668,7 @@ function showBanner(item, st, expiry, lot, askExpiry, action) {
     '<div class="name">' + esc(item.name) + '</div>' +
     (selAircraft ? '<div class="goesto"><span>' + dir + '</span> ' + esc(selAircraft) + '</div>' : '') +
     (expiry ? '<div class="exp">Expires ' + esc(expiry) + '</div>' : '') +
+    runningTotal(item) +
     (action && action !== null && onboardLoc && onboardLoc === selAircraft && mode !== 'inv' ? '<div style="font-size:20px;font-weight:800;margin-top:8px">' + esc(where) + ' now has <span style="font-size:66px;line-height:1;vertical-align:middle">' + (onboard.get(item.name) || 0) + '</span> of this item</div>' + parBar(item.name) : '') +
     ((action === 'checkout' || action === 'returned') && closet.has(item.name) ? '<div style="font-size:22px;font-weight:800;margin-top:8px">' + closet.get(item.name) + ' left in the closet</div>' : '') + picker +
     qtyRow() + dateRow() +
@@ -690,7 +729,7 @@ function invFinish() {
   invAutosave();
   const low = rows.filter(r => { const it = items.find(i => i.name === r.item_name) || {}; return it.par_level != null && it.par_level !== '' && r.qty < +it.par_level; });
   $('invDone').innerHTML = '<b>Saved: ' + selAircraft + ', ' + rows.length + ' items.</b>' + (low.length ? '<br>Below par: ' + low.map(r => esc(r.item_name)).join(', ') : '<br>Nothing below par.');
-  invSid = null; inv = new Map(); renderInv(); $('banner').className = 'hidden'; beep('ok');
+  invDraftClear(); invSid = null; inv = new Map(); renderInv(); $('banner').className = 'hidden'; beep('ok');
   $('scanInput').focus(); try { $('scanInput').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
 }
 
@@ -915,6 +954,7 @@ function delScan1(name, id) {
   const s = scans.splice(k, 1)[0];
   if (s.action === 'checkout') { closetAdj(name, 1); onboardAdj(name, -1); } else { onboardAdj(name, 1); if (s.action === 'returned') closetAdj(name, -1); }
   const c = (basket.get(name) || 1) - 1; if (c > 0) basket.set(name, c); else basket.delete(name);
+  tallyAdj(s.action, name, -1);
   LS.set('pending', LS.get('pending', []).filter(r => r.client_id !== s.id));   // not uploaded yet: just drop it
   if (s.mvId) enqueueOp('undo_move', { p_call: user.call, p_client_id: s.mvId });   // put the unit back in its batch
   enqueueOp('void_checkout', { p_client_id: s.id, p_call: user.call });          // already uploaded: remove it from the log
@@ -957,7 +997,7 @@ function addQty(total) {
   LS.set('pending', q); status(); flush();
   const add = lead.action === 'checkout';
   closetAdj(lead.name, (add ? -1 : lead.action === 'returned' ? 1 : 0) * k); onboardAdj(lead.name, (add ? 1 : -1) * k);
-  basket.set(lead.name, (basket.get(lead.name) || 0) + k);
+  basket.set(lead.name, (basket.get(lead.name) || 0) + k); tallyAdj(lead.action, lead.name, k);
   renderBasket(); showBanner(lastItem, lead.st, lead.expFull, lead.lot, false, lead.action); beep('ok'); $('scanInput').focus();
 }
 function renderBasket() {
@@ -1058,9 +1098,9 @@ function init() {
   $('signOutBtn').onclick = signOut;
   $('screenHome').onclick = e => { const b = e.target.closest('button[data-go]'); if (!b) return; resetIdle(); baseView = null; const mb = document.querySelector('#modeRow [data-m="' + b.dataset.go + '"]'); if (mb) mb.click(); show('Scan'); };
   $('menuBtn').onclick = () => { resetIdle(); show('Home'); };
-  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; if (m === 'kit') { kitFrom = null; selAircraft = null; } kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
+  $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; if (m === 'kit') { kitFrom = null; selAircraft = null; } kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') { inv = new Map(); invSid = null; } renderMode(); renderBasket(); $('banner').className = 'hidden'; invRestore(); resetIdle(); $('scanInput').focus(); } };
   $('acRow').onclick = e => { const bt = e.target.closest && e.target.closest('button'); if (bt && bt.dataset.open) { baseView = bt.dataset.open; renderAircraft(); resetIdle(); return; } if (bt && bt.dataset.back) { baseView = null; renderAircraft(); resetIdle(); return; } const t = bt && bt.dataset.t; if (t && mode === 'kit') { kitFrom = t; selAircraft = null; kitSel.clear(); if (kit) { kit = null; } if (swap) { swap = null; } renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); return; }
-    if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
+    if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); invRestore(); resetIdle(); $('scanInput').focus(); } };
   $('learnSearch').oninput = e => renderLearn(e.target.value);
   $('learnList').onclick = e => { const b = e.target.closest('button'); if (b) { if (invPick) invHand(b.dataset.n); else learn(b.dataset.n); } };
   $('learnCancel').onclick = closeLearn; $('learnNew').onclick = addNewItem;
@@ -1077,7 +1117,7 @@ function init() {
     if (b.dataset.st) assetStatus(b.dataset.st);
   };
   $('invFinish').onclick = () => { resetIdle(); invFinish(); };
-  $('invClear').onclick = () => { inv = new Map(); renderInv(); invSid = null; $('invDone').textContent = ''; };
+  $('invClear').onclick = () => { invDraftClear(); inv = new Map(); renderInv(); invSid = null; $('invDone').textContent = ''; };
   $('invList').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const n = b.closest('li').dataset.n, r = inv.get(n); if (!r) return;
     if (b.dataset.a === 'rm') { inv.delete(n); resetIdle(); renderInv(); return; }
