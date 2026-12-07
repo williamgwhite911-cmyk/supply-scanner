@@ -173,7 +173,7 @@
       <ul id="invList"></ul>
       <div class="row" style="margin-top:12px">
         <button class="light" id="invHand">Count by hand</button>
-        <button id="invFinish" style="flex:1">Finish &amp; save count</button>
+        <button id="invFinish" style="flex:1">Done (counts save automatically)</button>
         <button class="light" id="invClear">Start over</button>
       </div>
       <div id="invDone" style="margin-top:12px"></div>
@@ -280,6 +280,15 @@ const normKey = code => { const p = parseGS1(code); return String(p.gtin || code
 /* ---------- State ---------- */
 let sb = null;
 let sheetIdx = new Map();
+let invSid = null;           // id of the count in progress: every scan re-saves the same count (no Finish needed)
+function invRows() { return [...inv.entries()].map(([n, r]) => ({ item_name: n, qty: r.qty, earliest_expiration: r.exp, expired_count: r.expired, soon_count: r.soon })); }
+function invAutosave() {
+  if (!user || !selAircraft) return;
+  if (!inv.size && !invSid) return;
+  if (!invSid) invSid = (crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).padStart(12, '0').slice(-12));
+  const ops = LS.get('pendingOps', []).filter(o => !(o.fn === 'save_inventory_live' && o.args.p_session === invSid));   // only the newest version of this count waits in line
+  ops.push({ fn: 'save_inventory_live', args: { p_session: invSid, p_location: selAircraft, p_call: user.call, p_rows: invRows() } }); LS.set('pendingOps', ops); flush();
+}
 let inv = new Map();       // inventory mode: item name -> { qty, exp, expired, soon }
 let invPick = false;
 let items = LS.get('items', []);
@@ -644,6 +653,7 @@ function invAdd(item, expiry, lot, st, raw) {
   beep(st === 'expired' ? 'bad' : /^expiring/.test(st) ? 'warn' : 'ok');
 }
 function renderInv() {
+  invAutosave();
   const rows = [...inv.entries()].reverse();
   const total = rows.reduce((s, r) => s + r[1].qty, 0);
   $('invCount').textContent = rows.length + (rows.length === 1 ? ' item, ' : ' items, ') + total + ' counted';
@@ -676,10 +686,10 @@ function invFinish() {
   if (!inv.size) { $('invDone').textContent = 'Nothing counted yet.'; return; }
   if (!selAircraft) { $('invDone').textContent = 'Pick where you are counting first.'; return; }
   const rows = [...inv.entries()].map(([n, r]) => ({ item_name: n, qty: r.qty, earliest_expiration: r.exp, expired_count: r.expired, soon_count: r.soon }));
-  enqueueOp('save_inventory', { p_location: selAircraft, p_call: user.call, p_rows: rows });
+  invAutosave();
   const low = rows.filter(r => { const it = items.find(i => i.name === r.item_name) || {}; return it.par_level != null && it.par_level !== '' && r.qty < +it.par_level; });
   $('invDone').innerHTML = '<b>Saved: ' + selAircraft + ', ' + rows.length + ' items.</b>' + (low.length ? '<br>Below par: ' + low.map(r => esc(r.item_name)).join(', ') : '<br>Nothing below par.');
-  inv = new Map(); renderInv(); $('banner').className = 'hidden'; beep('ok');
+  invSid = null; inv = new Map(); renderInv(); $('banner').className = 'hidden'; beep('ok');
   $('scanInput').focus(); try { $('scanInput').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
 }
 
@@ -1066,7 +1076,7 @@ function init() {
     if (b.dataset.st) assetStatus(b.dataset.st);
   };
   $('invFinish').onclick = () => { resetIdle(); invFinish(); };
-  $('invClear').onclick = () => { inv = new Map(); renderInv(); $('invDone').textContent = ''; };
+  $('invClear').onclick = () => { inv = new Map(); renderInv(); invSid = null; $('invDone').textContent = ''; };
   $('invList').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const n = b.closest('li').dataset.n, r = inv.get(n); if (!r) return;
     if (b.dataset.a === 'rm') { inv.delete(n); resetIdle(); renderInv(); return; }
