@@ -52,6 +52,7 @@
   .filters > div { flex:1; min-width:150px; }
   .filters label { display:block; font-size:13px; color:var(--muted); margin-bottom:4px; }
   .scroll { overflow-x:auto; }
+  @media print { header, .filters, button, #dashErr { display:none !important; } body { background:#fff; } .card { break-inside:avoid-page; border-color:#999; } }
   @media (max-width:600px) { .tiles { grid-template-columns:repeat(2,1fr); } }
 </style>
 </head>
@@ -100,6 +101,13 @@
   </div>
 
   <div class="card"><h2>Daily activity</h2><div id="daily"></div></div>
+
+  <div class="card"><h2>Expiring in the next 30, 60 and 90 days</h2>
+    <div class="tiles" id="expTiles"></div><div id="expBands"></div><div class="muted" id="expNote" style="font-size:13px;margin-top:8px"></div></div>
+
+  <div class="card"><h2>Restock: what is below par and how many to get back up</h2>
+    <div class="filters"><div><label for="restockLoc">Counted at</label><select id="restockLoc"></select></div><div style="flex:0 0 auto"><button class="ghost" id="printRestock">Print / save as PDF</button></div></div>
+    <div id="restock"></div></div>
 
   <div class="card"><h2>Below par (last closet count)</h2><div id="belowPar"></div></div>
 
@@ -158,7 +166,7 @@ $('go').onclick = async () => {
 $('pw').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
 $('out').onclick = async () => { await sb.auth.signOut(); start(); };
 $('refresh').onclick = load;
-$('bagSel').onchange = renderBags; $('range').onchange = render; $('acSel').onchange = render;
+$('bagSel').onchange = renderBags; $('restockLoc').onchange = renderRestock; $('printRestock').onclick = () => window.print(); $('range').onchange = render; $('acSel').onchange = render;
 
 async function fetchAll(table, cols, order) {
   const out = []; const step = 1000;
@@ -193,7 +201,7 @@ async function load() {
     sel.innerHTML = '<option value="">All aircraft</option>' + ac.map(a => '<option>' + esc(a.tail) + '</option>').join('');
     sel.value = cur;
     $('dashErr').textContent = '';
-    render(); renderBags(); if ($('lotQ').value) lotSearch();
+    render(); renderBags(); renderExpiry(); renderRestock(); if ($('lotQ').value) lotSearch();
   } catch (e) { $('dashErr').textContent = 'Could not load: ' + (e.message || e) + '. If this says permission denied, run the dashboard SQL first.'; }
 }
 
@@ -209,6 +217,50 @@ function latestCount(loc) {
   const at = rows.reduce((m, c) => c.counted_at > m ? c.counted_at : m, '');
   const mine = rows.filter(c => c.counted_at.slice(0, 19) === at.slice(0, 19) || c.session_id === rows.find(r => r.counted_at === at).session_id);
   const map = new Map(); mine.forEach(c => map.set(c.item_name, c)); return { at, map };
+}
+
+
+/* ---------- Expiring in 30 / 60 / 90 days, and restock ---------- */
+const LOC_NAME = { 'NORTH-STORE':'North stock room', 'SOUTH-STORE':'South stock room', 'CLOSET':'Closet', NORTH:'North', SOUTH:'South' };
+const locName = l => LOC_NAME[l] || l;
+function daysUntil(d) { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(d + 'T00:00:00') - t) / 864e5); }
+function latestPerItemLoc() {   // latest count for each item at each place
+  const m = new Map();
+  COUNTS.forEach(c => { const k = c.location + '|' + c.item_name; const o = m.get(k); if (!o || c.counted_at > o.counted_at) m.set(k, c); });
+  return [...m.values()];
+}
+function renderExpiry() {
+  const rows = [], seen = new Set();
+  const lots = new Map();
+  BATCHES.forEach(b => { if (!b.expiration || !(b.qty > 0)) return; const k = b.item_name + '|' + b.lot + '|' + b.expiration; const o = lots.get(k) || { name: b.item_name, exp: b.expiration, src: 'lot ' + (b.lot || '?'), where: [] }; o.where.push(locName(b.location) + ' ' + b.qty); lots.set(k, o); seen.add(b.item_name); });
+  lots.forEach(o => rows.push({ name: o.name, exp: o.exp, src: o.src, where: o.where.join(', ') }));
+  latestPerItemLoc().forEach(c => { if (c.earliest_expiration) { rows.push({ name: c.item_name, exp: c.earliest_expiration, src: 'count', where: locName(c.location) + ' ' + c.qty }); seen.add(c.item_name); } });
+  ITEMS.forEach(i => { if (i.earliest_expiration && !seen.has(i.name)) rows.push({ name: i.name, exp: String(i.earliest_expiration).slice(0, 10), src: 'date on file, not counted', where: '' }); });
+  const bands = [['Expired', r => r.d < 0, 't-expired_swap'], ['Within 30 days', r => r.d >= 0 && r.d <= 30, 't-expired_swap'], ['31 to 60 days', r => r.d > 30 && r.d <= 60, 't-damaged'], ['61 to 90 days', r => r.d > 60 && r.d <= 90, 't-returned']];
+  rows.forEach(r => r.d = daysUntil(r.exp)); rows.sort((a, b) => a.d - b.d || a.name.localeCompare(b.name));
+  $('expTiles').innerHTML = bands.map(b => '<div class="tile"><b>' + rows.filter(b[1]).length + '</b><span>' + b[0] + '</span></div>').join('');
+  $('expBands').innerHTML = bands.map(b => { const rs = rows.filter(b[1]); return rs.length ? '<h3 style="margin:12px 0 4px;font-size:15px"><span class="tag ' + b[2] + '">' + b[0] + '</span> ' + rs.length + '</h3><div class="scroll"><table><tr><th>Item</th><th>Source</th><th>Where / how many</th><th>Expires</th></tr>' +
+    rs.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.src) + '</td><td>' + esc(r.where) + '</td><td>' + esc(r.exp.slice(5, 7) + '/' + r.exp.slice(0, 4)) + '</td></tr>').join('') + '</table></div>' : ''; }).join('') || '';
+  const none = !rows.some(r => r.d <= 90);
+  $('expNote').textContent = (none ? 'Nothing expired or expiring in the next 90 days. ' : '') + 'Labels show the month only, so an item counts as expiring on the last day of that month.' + (BATCHES.length ? '' : ' Lot expiration records could not be read here, so this list uses counts and item records only.');
+}
+function restockLocs() {
+  const locs = [...new Set(COUNTS.map(c => c.location))].sort(), stores = locs.filter(l => /-STORE$/.test(l));
+  const cur = $('restockLoc').value;
+  $('restockLoc').innerHTML = (stores.length > 1 ? '<option value="STORES">All stock rooms added together</option>' : '') + locs.map(l => '<option value="' + esc(l) + '">' + esc(locName(l)) + '</option>').join('');
+  if (cur && [...$('restockLoc').options].some(o => o.value === cur)) $('restockLoc').value = cur;
+}
+function renderRestock() {
+  restockLocs();
+  const sel = $('restockLoc').value; if (!sel) { $('restock').innerHTML = '<div class="muted">No counts yet. Use INVENTORY on the scan screen.</div>'; return; }
+  const inScope = l => sel === 'STORES' ? /-STORE$/.test(l) : l === sel;
+  const tot = new Map();
+  latestPerItemLoc().forEach(c => { if (inScope(c.location)) tot.set(c.item_name, (tot.get(c.item_name) || 0) + (+c.qty || 0)); });
+  const withPar = ITEMS.filter(i => i.par_level != null && i.par_level !== '');
+  const low = withPar.filter(i => tot.has(i.name) && tot.get(i.name) < +i.par_level).sort((a, b) => (a.sub_container || '').localeCompare(b.sub_container || '') || a.name.localeCompare(b.name));
+  const uncounted = withPar.filter(i => !tot.has(i.name)).length;
+  $('restock').innerHTML = '<div class="muted" style="font-size:13px;margin-bottom:6px">' + low.length + ' below par, ' + (tot.size - low.length) + ' at or above par, ' + uncounted + ' not counted here yet. Need = par minus the latest count. Counts saved before the Dec 7 update can be partial, so recount before ordering.</div>' +
+    (low.length ? '<div class="scroll"><table><tr><th>Item</th><th>Section</th><th class="n">Par</th><th class="n">Counted</th><th class="n">Need</th></tr>' + low.map(i => '<tr><td>' + esc(i.name) + '</td><td>' + esc(i.sub_container || '') + '</td><td class="n">' + esc(i.par_level) + '</td><td class="n">' + tot.get(i.name) + '</td><td class="n"><b>' + (+i.par_level - tot.get(i.name)) + '</b></td></tr>').join('') + '</table></div>' : '<div class="muted">Nothing counted is below par.</div>');
 }
 
 
