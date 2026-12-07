@@ -343,7 +343,7 @@ function status() {
     '<span>' + (online ? '<span class="pill ok">Online</span>' : '<span class="pill warn">Offline: scans are saved on this device</span>') + '</span>' +
     '<span>' + (pend ? '<span class="pill warn">' + pend + ' waiting to upload</span> ' : '') +
     (rej ? '<span class="pill bad">' + rej + ' rejected</span>' : '') + '</span>' +
-    '<span>' + items.length + ' items loaded &middot; version 2026-12-07 a<a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
+    '<span>' + items.length + ' items loaded &middot; version 2026-12-07 b<a href="batches.html">batches</a> &middot; <a href="#" id="reloadLink">reload</a> &middot; <a href="#" id="resetLink">change connection</a></span>' +
     (loadErr ? '<div style="flex-basis:100%;color:var(--bad)">' + esc(loadErr) + '</div>' : '');
   const rl = $('reloadLink'); if (rl) rl.onclick = e => { e.preventDefault(); loadData(); };
   const rs = $('resetLink'); if (rs) rs.onclick = e => { e.preventDefault(); try { localStorage.removeItem('cfg'); } catch (x) {} location.reload(); };
@@ -863,8 +863,10 @@ async function kitScan(raw) {
       kit = { kind:'set', id:null, name:d0.name + ' (' + d0.bags + ' bags)', barcode:d0.barcode, location:d0.location, base:d0.base };
       renderKit(); beep('ok'); return;
     }
-    const isAsset = /^AST/.test(code);
-    const r = await sb.rpc(isAsset ? 'get_asset' : 'get_kit', { p_barcode: raw });
+    let isAsset = /^AST/.test(code);
+    let r = await sb.rpc(isAsset ? 'get_asset' : 'get_kit', { p_barcode: raw });
+    if (!isAsset && (r.error || !r.data || !r.data.id)) { const r2 = await sb.rpc('get_asset', { p_barcode: raw }); if (!r2.error && r2.data && r2.data.id) { r = r2; isAsset = true; } }
+    if ((r.error || !r.data || !r.data.id) && !isAsset) { kit = null; renderKit(); if (await assetLink(raw)) return; }
     if (r.error || !r.data || !r.data.id) { kit = null; renderKit(); $('kitMsg').innerHTML = '<span class="low">Not found: ' + esc(raw) + '. Use Register a new kit or Register an asset.</span>'; beep('bad'); return; }
     const d = r.data;
     kit = isAsset ? { kind:'asset', id:d.id, name:d.asset_type + (d.serial ? ' ' + d.serial : ' ' + d.barcode), barcode:d.barcode, location:d.location, status:d.status }
@@ -920,6 +922,19 @@ async function assetNew() {
     const d = r.data; kit = { kind:'asset', id:d.id, name:d.asset_type + (d.serial ? ' ' + d.serial : ' ' + d.barcode), barcode:d.barcode, location:d.location, status:d.status };
     renderKit(); $('kitMsg').innerHTML = 'Registered at ' + esc(AC_NAME[d.location] || d.location) + '. Its barcode is <b>' + esc(d.barcode) + '</b>. Print labels on the Kits page.';
   } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; }
+}
+// Unknown barcode scanned on the Kits screen: offer to link it to a serial number (for example a Sapphire pump).
+async function assetLink(raw) {
+  if (!window.confirm('Barcode ' + raw + ' is not registered. Register it as an asset (for example a Sapphire pump) and link it to its serial number?')) return false;
+  const type = (window.prompt('Type of asset:', 'Sapphire pump') || '').trim(); if (!type) return false;
+  const serial = (window.prompt('Serial number for this ' + type + ' (if the scanned barcode is the serial, just press OK):', raw.trim()) || '').trim(); if (!serial) return false;
+  try {
+    const r = await sb.rpc('link_asset', { p_barcode: raw.trim(), p_type: type, p_serial: serial, p_call: user.call, p_loc: selAircraft || 'CLOSET' });
+    if (r.error) { $('kitMsg').innerHTML = '<span class="low">' + esc(r.error.message) + '</span>'; beep('bad'); return true; }
+    const d = r.data; kit = { kind:'asset', id:d.id, name:d.asset_type + ' ' + (d.serial || d.barcode), barcode:d.barcode, location:d.location, status:d.status };
+    renderKit(); beep('ok'); $('kitMsg').innerHTML = 'Linked barcode <b>' + esc(d.barcode) + '</b> to serial <b>' + esc(d.serial || '') + '</b>.';
+  } catch (e) { $('kitMsg').innerHTML = '<span class="low">No connection.</span>'; beep('bad'); }
+  return true;
 }
 async function assetStatus(st) {
   if (!kit || kit.kind !== 'asset') return;
