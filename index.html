@@ -32,7 +32,7 @@
   .row { display:flex; gap:10px; flex-wrap:wrap; }
   .ac { flex:1; min-width:110px; font-size:28px; font-weight:800; padding:24px 16px; min-height:84px; background:#e8eef3; color:var(--ink); }
   .ac.on { background:var(--brand); color:#fff; }
-  .ac.base.north, .ac.base.south { color:#fff; min-height:110px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
+  .ac.base.north, .ac.base.south { color:#fff; min-height:150px; font-size:34px; letter-spacing:.05em; text-shadow:0 2px 6px rgba(0,0,0,.8); border:4px solid transparent; }
   .ac.base.north { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(images-5.jpeg) center/cover; }
   .ac.base.south { background:linear-gradient(rgba(20,32,43,.62),rgba(20,32,43,.62)), url(images-4.jpeg) center/cover; }
   .ac.base.store { background:#1b3b5a; color:#fff; min-height:110px; border:4px solid transparent; }
@@ -295,7 +295,7 @@ let onboard = new Map(), onboardLoc = null;   // items aboard the selected aircr
 let closet = new Map();      // item name -> units left in the closet (from the last closet count)
 let lastScanId = null, lastScanAction = null;
 let runReason = 'used';       // reason applied to each REMOVE scan
-const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North Medication Bag', SOUTH:'South Medication Bag', 'NORTH-STORE':'North Stock Room', 'SOUTH-STORE':'South Stock Room', 'NORTH-AIRWAY':'North Airway Bag', 'NORTH-ICU':'North ICU Bag', 'NORTH-HANDTEVY':'North Handtevy Bag', 'SOUTH-AIRWAY':'South Airway Bag', 'SOUTH-ICU':'South ICU Bag', 'SOUTH-HANDTEVY':'South Handtevy Bag' };
+const AC_NAME = { RR:'Romeo Romeo', FK:'Fox Kilo', LK:'Lima Kilo', NORTH:'North', SOUTH:'South', 'NORTH-STORE':'North Stock Room', 'SOUTH-STORE':'South Stock Room', 'NORTH-AIRWAY':'North Airway Bag', 'NORTH-ICU':'North ICU Bag', 'NORTH-HANDTEVY':'North Handtevy Bag', 'SOUTH-AIRWAY':'South Airway Bag', 'SOUTH-ICU':'South ICU Bag', 'SOUTH-HANDTEVY':'South Handtevy Bag' };
 const REASONS = [['used','Used on patient'],['expired_swap','Expired'],['damaged','Damaged'],['returned','Returned'],['missing','Missing']];
 let scans = [];               // one entry per scan: { id, name }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -368,7 +368,7 @@ function renderAircraft() {
   $('acRow').innerHTML = locs.map(t => {
     const sub = isSub(t);
     const cls = sub ? ' base store' : (t !== 'CLOSET' && BASES.indexOf(t) < 0 ? ' pic' : ' base' + (t === 'NORTH' ? ' north' : t === 'SOUTH' ? ' south' : ''));
-    const inner = BASES.indexOf(t) >= 0 ? '<img src="' + (t === 'SOUTH' ? 'south-logo.png?v=b' : 'north-logo.png?v=b') + '" alt="" style="height:84px;vertical-align:middle;margin-right:10px;pointer-events:none">' + esc(t)
+    const inner = BASES.indexOf(t) >= 0 ? '<img src="' + (t === 'SOUTH' ? 'south-icon.png?v=c' : 'north-icon.png?v=c') + '" alt="" style="height:130px;vertical-align:middle;margin-right:14px;pointer-events:none">' + esc(t)
       : sub ? '<span style="font-size:44px;vertical-align:middle;margin-right:10px;pointer-events:none">' + (SUBLOC_ICON[t.split('-')[1]] || '') + '</span>' + esc(AC_NAME[t] || t) : esc(t);
     return '<button class="ac' + cls + (t === cur ? ' on' : '') + '" data-t="' + esc(t) + '">' + inner + '</button>';
   }).join('');
