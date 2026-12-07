@@ -533,7 +533,7 @@ async function onScan(rawIn, boxExp) {
 function qtyRow() {
   if (!(mode === 'on' || mode === 'off') || !lastScanId) return '';
   const n = grpMembers(lastScanId).length;
-  return '<div style="margin-top:12px;font-size:13px">How many are in this box or pack? This scan counts as 1. Type the total, or tap a number.</div>' +
+  return '<div style="margin-top:12px;font-size:13px">How many of these, with this same date? This scan counts as 1. Type the total, or tap a number.</div>' +
     '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><input id="qtyIn" type="number" inputmode="numeric" min="1" max="500" value="' + n + '" style="width:110px;font-size:24px">' +
     '<button id="qtySet">SET QUANTITY</button>' + [6, 10, 12, 24, 50].map(v => '<button class="light" data-q="' + v + '">' + v + '</button>').join('') + '</div>';
 }
@@ -542,8 +542,8 @@ function askBoxExpiry(raw, item) {
   const last = lastBoxExp[item.name] || (item.earliest_expiration ? String(item.earliest_expiration).slice(0, 7) : '');
   const pretty = ym => ym ? ym.slice(5, 7) + '/' + ym.slice(2, 4) : '';
   const b = $('banner'); b.className = 'unknown';
-  b.innerHTML = '<div class="flag">WHAT DATE IS ON THIS BOX?</div><div class="name">' + esc(item.name) + '</div>' +
-    '<div class="meta" style="margin:6px 0">This barcode has no expiration inside it, so look at the box. Two batches can be mixed.</div>' +
+  b.innerHTML = '<div class="flag">WHAT DATE IS PRINTED ON THIS ITEM?</div><div class="name">' + esc(item.name) + '</div>' +
+    '<div class="meta" style="margin:6px 0">This barcode has no expiration inside it, so read the date printed on the item. Two batches can be mixed.</div>' +
     '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="month" id="boxExp" value="' + esc(last) + '" style="font-size:24px">' +
     '<button id="boxOk">USE THIS DATE</button>' + (last ? '<button class="light" id="boxSame">Same as last: ' + esc(pretty(last)) + '</button>' : '') + '<button class="light" id="boxNo">Cancel</button></div>';
 }
@@ -1017,7 +1017,7 @@ function init() {
       const bp = boxPrompt; boxPrompt = null;
       if (e.target.id === 'boxNo') { $('banner').className = 'hidden'; $('scanInput').focus(); return; }
       let ym = $('boxExp').value;
-      if (!/^\d{4}-\d{2}$/.test(ym)) { boxPrompt = bp; $('scanErr').textContent = 'Pick the month and year printed on the box.'; return; }
+      if (!/^\d{4}-\d{2}$/.test(ym)) { boxPrompt = bp; $('scanErr').textContent = 'Pick the month and year printed on the item.'; return; }
       lastBoxExp[bp.item.name] = ym;
       if (mode === 'on' && (!bp.item.earliest_expiration || ym + '-01' < String(bp.item.earliest_expiration).slice(0, 7) + '-01')) {   // shelf date follows the earliest batch
         const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0); const full = ymd(d);
