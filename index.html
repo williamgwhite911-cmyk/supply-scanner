@@ -42,6 +42,8 @@
   .ac.pic.on { background:linear-gradient(rgba(11,61,107,.12),rgba(11,61,107,.12)), url(trauma-star.jpg) center/cover; border-color:#ffd54a; }
   .ac.base { font-size:24px; letter-spacing:.04em; }
   .rsel { font-size:18px; padding:8px; border-radius:8px; margin-right:8px; }
+  .homebtn { display:block; width:100%; min-height:170px; margin-top:14px; font-size:40px; font-weight:900; letter-spacing:.04em; border-radius:18px; color:#fff; }
+  .homebtn small { display:block; font-size:18px; font-weight:500; letter-spacing:0; margin-top:8px; opacity:.95; }
   #modeRow .mode { font-size:clamp(12px,1.9vw,19px); padding:20px 4px; min-width:0; white-space:nowrap; overflow:hidden; letter-spacing:-.2px; }
   .ac.mode.off { background:#7a2e0e; color:#fff; }
   #banner { border-radius:14px; padding:16px; margin-bottom:14px; border:2px solid var(--line); background:var(--card); }
@@ -122,11 +124,22 @@
   </section>
 
   <!-- Scan -->
+  <section id="screenHome" class="hidden">
+    <div class="card" style="text-align:center">
+      <div style="font-size:26px;font-weight:800;margin-bottom:12px">What are you doing?</div>
+      <button class="homebtn" data-go="off" style="background:#b3261e;border-color:#b3261e">REMOVE<small>taking items OFF an aircraft or shelf</small></button>
+      <button class="homebtn" data-go="on" style="background:#1b7f3b;border-color:#1b7f3b">REPLACE<small>putting items ON an aircraft or shelf</small></button>
+      <button class="homebtn" data-go="inv" style="background:#0b3d6b;border-color:#0b3d6b">INVENTORY<small>counting what is there</small></button>
+      <button class="light" data-go="kit" style="margin-top:14px;font-size:20px;padding:16px 24px">Move a kit or equipment</button>
+    </div>
+  </section>
+
   <section id="screenScan" class="hidden">
     <div class="card">
+      <button class="light" id="menuBtn" style="margin-bottom:10px">&larr; MENU</button>
       <div class="row" id="modeRow" style="margin-bottom:12px">
-        <button class="ac mode on" data-m="on">ADD ITEMS</button>
-        <button class="ac mode" data-m="off">REMOVE ITEMS</button>
+        <button class="ac mode on" data-m="on">REPLACE</button>
+        <button class="ac mode" data-m="off">REMOVE</button>
         <button class="ac mode" data-m="kit">MOVE A KIT</button>
         <button class="ac mode" data-m="inv">INVENTORY</button>
       </div>
@@ -294,9 +307,9 @@ let lastRaw = '';
 
 /* ---------- Screens ---------- */
 function show(name) {
-  ['Config', 'SignIn', 'Scan'].forEach(n => $('screen' + n).classList.toggle('hidden', n !== name));
-  $('signOutBtn').classList.toggle('hidden', name !== 'Scan');
-  $('who').textContent = name === 'Scan' && user ? user.name + ' (' + user.call + ')' : '';
+  ['Config', 'SignIn', 'Home', 'Scan'].forEach(n => $('screen' + n).classList.toggle('hidden', n !== name));
+  $('signOutBtn').classList.toggle('hidden', name !== 'Scan' && name !== 'Home');
+  $('who').textContent = (name === 'Scan' || name === 'Home') && user ? user.name + ' (' + user.call + ')' : '';
   setTimeout(() => {
     if (name === 'SignIn') $('signInput').focus();
     if (name === 'Scan' && $('modal').classList.contains('hidden')) $('scanInput').focus();
@@ -451,7 +464,7 @@ async function doSignIn(codeRaw) {
   } else { user = { call: code, name, verified: true }; }
   $('signInput').value = '';
   basket = new Map(); scans = []; renderBasket(); $('banner').className = 'hidden'; $('banner').classList.add('hidden');
-  show('Scan'); resetIdle(); beep('ok');
+  show('Home'); resetIdle(); beep('ok');
 }
 
 function signOut() {
@@ -991,6 +1004,8 @@ function init() {
   burstSubmit($('scanInput'), onScan);
   $('signGo').onclick = () => { const v = $('signInput').value; $('signInput').value = ''; doSignIn(v); };
   $('signOutBtn').onclick = signOut;
+  $('screenHome').onclick = e => { const b = e.target.closest('button[data-go]'); if (!b) return; resetIdle(); const mb = document.querySelector('#modeRow [data-m="' + b.dataset.go + '"]'); if (mb) mb.click(); show('Scan'); };
+  $('menuBtn').onclick = () => { resetIdle(); show('Home'); };
   $('modeRow').onclick = e => { const m = e.target.dataset && e.target.dataset.m; if (m) { mode = m; if (m === 'kit') { kitFrom = null; selAircraft = null; } kit = null; swap = null; basket = new Map(); scans = []; if (m !== 'inv') inv = new Map(); renderMode(); renderBasket(); $('banner').className = 'hidden'; resetIdle(); $('scanInput').focus(); } };
   $('acRow').onclick = e => { const bt = e.target.closest && e.target.closest('button'); const t = bt && bt.dataset.t; if (t && mode === 'kit') { kitFrom = t; selAircraft = null; kitSel.clear(); if (kit) { kit = null; } if (swap) { swap = null; } renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); return; }
     if (t) { if (t !== selAircraft && mode !== 'inv' && mode !== 'kit') { basket = new Map(); scans = []; $('banner').className = 'hidden'; } selAircraft = t; setBasketTitle(); renderBasket(); fetchOnboard(t).then(() => { if (mode === 'inv') renderInv(); }); renderAircraft(); renderKit(); resetIdle(); $('scanInput').focus(); } };
